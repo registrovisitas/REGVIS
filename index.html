@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Registro de Visitas - OCASA</title>
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Fuentes IBM Plex -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Flatpickr -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css">
+
+  <!-- Estilos propios -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- ===== PANTALLA DE LOGIN ===== -->
+  <!-- ===== PANTALLA DE LOGIN ===== -->
+  <div id="pantalla-login" class="pantalla-login">
+    <div class="login-fondo-animado"></div>
+    <div class="login-caja">
+      <div class="login-logo">OCASA</div>
+      <h1>Registro de Visitas</h1>
+      <p class="login-subtitulo">Ingresá con tu usuario</p>
+      <form id="form-login">
+        <div class="campo">
+          <label for="login-usuario">Usuario</label>
+          <input type="text" id="login-usuario" autocomplete="username" required>
+        </div>
+        <div class="campo campo-password">
+          <label for="login-password">Contraseña</label>
+          <input type="password" id="login-password" autocomplete="current-password" required>
+          <button type="button" id="btn-toggle-password" class="btn-ojo" title="Mostrar/ocultar contraseña">👁️</button>
+        </div>
+        <button type="submit" class="btn-principal">Ingresar</button>
+        <p id="login-mensaje" class="mensaje"></p>
+      </form>
+    </div>
+    <div class="login-marca-agua">OCASA</div>
+  </div>
+
+  <!-- ===== APP ===== -->
+  <div id="app" class="app-oculta">
+    <header class="barra-superior">
+      <h1>Registro de Visitas</h1>
+      <div class="indicadores">
+        <button id="btn-toggle-tema" class="btn-icono" title="Cambiar tema">🌙</button>
+        <span id="badge-rol" class="badge-rol"></span>
+        <span id="contador-pendientes" class="contador">0 pendientes</span>
+        <div id="estado-conexion" class="estado conectado">Conectado</div>
+        <button id="btn-cambiar-password" class="btn-cerrar-sesion" title="Cambiar mi contraseña">Mi contraseña</button>
+        <button id="btn-cerrar-sesion" class="btn-cerrar-sesion" title="Cerrar sesión">Salir</button>
+      </div>
+    </header>
+
+    <nav class="pestanas">
+  <button class="pestana activa" data-vista="registrar">Registrar</button>
+  <button class="pestana" data-vista="pendientes">Pendientes <span id="badge-pendientes" class="badge-contador" style="display:none;">0</span></button>
+  <button class="pestana" data-vista="historial">Historial</button>
+  <button class="pestana" data-vista="admin" id="pestana-admin" style="display:none;">Administración</button>
+</nav>
+
+    <main class="contenedor">
+
+      <!-- ===== VISTA REGISTRAR ===== -->
+      <section id="vista-registrar" class="vista activa">
+        <form id="form-visita" autocomplete="off">
+          <div class="campo"><label for="dni">DNI del visitante *</label><input type="text" id="dni" name="dni" inputmode="numeric" required></div>
+          <div class="campo"><label for="apellido">Apellido *</label><input type="text" id="apellido" name="apellido" required></div>
+          <div class="campo"><label for="nombre">Nombre *</label><input type="text" id="nombre" name="nombre" required></div>
+          <div class="campo"><label for="motivo">Motivo de ingreso *</label>
+            <select id="motivo" name="motivo" required>
+              <option value="">Seleccionar...</option>
+              <option value="Proveedor">Proveedor</option>
+              <option value="Visita">Visita</option>
+              <option value="Mantenimiento">Mantenimiento</option>
+              <option value="Entrevista">Entrevista</option>
+              <option value="Otro">Otro</option>
+            </select>
+          </div>
+          <div class="campo"><label for="visitado">Persona o sector visitado *</label><input type="text" id="visitado" name="visitado" required></div>
+          <div class="campo"><label for="empresa">Empresa *</label><input type="text" id="empresa" name="empresa" required></div>
+          <div class="campo"><label for="patente">Patente del vehículo (opcional)</label><input type="text" id="patente" name="patente"></div>
+          <div class="campo"><label for="operador">Nombre del vigilador que registra *</label><input type="text" id="operador" name="operador" required></div>
+          <div class="campo"><label for="guardia">Guardia que realizó el registro</label><input type="text" id="guardia" name="guardia" readonly class="solo-lectura"></div>
+          <div class="acciones">
+            <button type="submit" class="btn-principal">Registrar visita</button>
+            <button type="button" id="btn-limpiar" class="btn-secundario">Limpiar formulario</button>
+            <button type="button" id="btn-carga-masiva" class="btn-secundario">Carga masiva</button>
+          </div>
+          <p id="mensaje" class="mensaje"></p>
+        </form>
+      </section>
+
+      <!-- ===== VISTA HISTORIAL ===== -->
+      <section id="vista-historial" class="vista">
+        <div class="historial-encabezado">
+          <h2>Historial de registros</h2>
+          <div class="botones-historial">
+            <button id="btn-sincronizar" class="btn-secundario">Sincronizar ahora</button>
+            <button id="btn-actualizar-historial" class="btn-secundario">Actualizar</button>
+            <button id="btn-exportar-csv" class="btn-secundario" style="display:none;">Exportar CSV</button>
+          </div>
+        </div>
+        <div id="filtros-admin" class="filtros-admin" style="display:none;">
+          <label for="filtro-guardia">Guardia:</label>
+          <select id="filtro-guardia"><option value="">Todas</option></select>
+          <label for="filtro-fecha-desde">Desde:</label>
+          <input type="text" id="filtro-fecha-desde" class="input-fecha" placeholder="Seleccionar...">
+          <label for="filtro-fecha-hasta">Hasta:</label>
+          <input type="text" id="filtro-fecha-hasta" class="input-fecha" placeholder="Seleccionar...">
+          <button id="btn-aplicar-filtros" class="btn-secundario-chico">🔍 Aplicar filtro</button>
+<button id="btn-limpiar-filtros" class="btn-secundario-chico">Limpiar</button>
+        </div>
+        <p id="historial-vacio" class="texto-vacio">No hay registros guardados todavía.</p>
+        <div id="lista-historial" class="lista-historial"></div>
+      </section>
+            <!-- ===== VISTA PENDIENTES ===== -->
+      <section id="vista-pendientes" class="vista">
+        <div class="historial-encabezado">
+          <h2>Visitas dentro del predio</h2>
+          <div class="botones-historial">
+            <button id="btn-actualizar-pendientes" class="btn-secundario">Actualizar</button>
+          </div>
+        </div>
+        <p id="pendientes-vacio" class="texto-vacio">No hay visitas pendientes de retiro.</p>
+        <div id="lista-pendientes" class="lista-historial"></div>
+      </section>
+
+      <!-- ===== VISTA ADMINISTRACIÓN ===== -->
+      <section id="vista-admin" class="vista">
+        <div class="admin-subpestanas">
+          <button class="subpestana activa" data-subvista="usuarios">Usuarios</button>
+          <button class="subpestana" data-subvista="guardias">Guardias</button>
+          <button class="subpestana" data-subvista="estadisticas">Estadísticas</button>
+        </div>
+
+        <div id="subvista-usuarios" class="subvista activa">
+          <div class="admin-encabezado"><h2>Usuarios</h2>
+            <div class="botones-admin">
+              <button id="btn-nuevo-usuario" class="btn-principal-chico">+ Nuevo usuario</button>
+              <button id="btn-actualizar-usuarios" class="btn-secundario">Actualizar</button>
+            </div>
+          </div>
+          <p id="usuarios-vacio" class="texto-vacio">No hay usuarios.</p>
+          <div id="lista-usuarios" class="lista-admin"></div>
+        </div>
+
+        <div id="subvista-guardias" class="subvista">
+          <div class="admin-encabezado"><h2>Guardias</h2>
+            <div class="botones-admin">
+              <button id="btn-nueva-guardia" class="btn-principal-chico">+ Nueva guardia</button>
+              <button id="btn-actualizar-guardias" class="btn-secundario">Actualizar</button>
+            </div>
+          </div>
+          <p id="guardias-vacio" class="texto-vacio">No hay guardias.</p>
+          <div id="lista-guardias" class="lista-admin"></div>
+        </div>
+
+        <div id="subvista-estadisticas" class="subvista">
+          <div class="admin-encabezado"><h2>Estadísticas</h2></div>
+          <div class="filtros-admin" style="display:flex;">
+            <label for="stats-guardia">Guardia:</label>
+            <select id="stats-guardia"><option value="">Todas</option></select>
+            <label for="stats-desde">Desde:</label>
+            <input type="text" id="stats-desde" class="input-fecha" placeholder="Seleccionar...">
+            <label for="stats-hasta">Hasta:</label>
+            <input type="text" id="stats-hasta" class="input-fecha" placeholder="Seleccionar...">
+            <button id="btn-actualizar-stats" class="btn-secundario-chico">Actualizar</button>
+          </div>
+
+          <div class="stats-tarjetas">
+            <div class="stats-tarjeta"><div class="stats-numero" id="stats-total">0</div><div class="stats-label">Total visitas</div></div>
+            <div class="stats-tarjeta"><div class="stats-numero" id="stats-unicos">0</div><div class="stats-label">Visitantes únicos</div></div>
+            <div class="stats-tarjeta"><div class="stats-numero" id="stats-guardias">0</div><div class="stats-label">Guardias con actividad</div></div>
+          </div>
+
+          <div class="stats-grafico"><h3>Visitas por día</h3><canvas id="grafico-dias"></canvas></div>
+          <div class="stats-graficos-dobles">
+            <div class="stats-grafico"><h3>Por guardia</h3><canvas id="grafico-guardias"></canvas></div>
+            <div class="stats-grafico"><h3>Por motivo</h3><canvas id="grafico-motivos"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ===== MODAL: GUARDIA ===== -->
+  <div id="modal-guardia" class="modal-fondo" style="display:none;">
+    <div class="modal-caja">
+      <h2 id="titulo-modal-guardia">Nueva guardia</h2>
+      <form id="form-guardia">
+        <input type="hidden" id="guardia-id">
+        <div class="campo"><label for="guardia-nombre">Nombre de la guardia *</label><input type="text" id="guardia-nombre" required></div>
+        <div class="campo" id="campo-estado-guardia" style="display:none;">
+          <label for="guardia-estado">Estado *</label>
+          <select id="guardia-estado"><option value="activo">Activo</option><option value="inactivo">Inactivo</option></select>
+        </div>
+        <p id="modal-guardia-mensaje" class="mensaje"></p>
+        <div class="modal-acciones">
+          <button type="button" class="btn-secundario" data-cerrar-modal="modal-guardia">Cancelar</button>
+          <button type="submit" class="btn-principal">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== MODAL: USUARIO ===== -->
+  <div id="modal-usuario" class="modal-fondo" style="display:none;">
+    <div class="modal-caja">
+      <h2 id="titulo-modal-usuario">Nuevo usuario</h2>
+      <form id="form-usuario">
+        <input type="hidden" id="usuario-modo" value="crear">
+        <div class="campo"><label for="usuario-nombre">Usuario *</label><input type="text" id="usuario-nombre" required></div>
+        <div class="campo" id="campo-password-usuario"><label for="usuario-password">Contraseña * (mín. 6)</label><input type="password" id="usuario-password" minlength="6"></div>
+        <div class="campo"><label for="usuario-rol">Rol *</label><select id="usuario-rol" required><option value="guardia">Guardia</option><option value="admin">Administrador</option></select></div>
+        <div class="campo"><label for="usuario-guardia">Guardia *</label><select id="usuario-guardia" required><option value="">Cargando...</option></select></div>
+        <div class="campo" id="campo-estado-usuario" style="display:none;"><label for="usuario-estado">Estado *</label><select id="usuario-estado"><option value="activo">Activo</option><option value="inactivo">Inactivo</option></select></div>
+        <p id="modal-usuario-mensaje" class="mensaje"></p>
+        <div class="modal-acciones">
+          <button type="button" class="btn-secundario" data-cerrar-modal="modal-usuario">Cancelar</button>
+          <button type="submit" class="btn-principal">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== MODAL: CAMBIAR CONTRASEÑA ===== -->
+  <div id="modal-password" class="modal-fondo" style="display:none;">
+    <div class="modal-caja">
+      <h2>Cambiar mi contraseña</h2>
+      <form id="form-password">
+        <div class="campo"><label for="password-actual">Contraseña actual *</label><input type="password" id="password-actual" required></div>
+        <div class="campo"><label for="password-nueva">Contraseña nueva * (mín. 6)</label><input type="password" id="password-nueva" required minlength="6"></div>
+        <div class="campo"><label for="password-repetir">Repetir contraseña nueva *</label><input type="password" id="password-repetir" required minlength="6"></div>
+        <p id="modal-password-mensaje" class="mensaje"></p>
+        <div class="modal-acciones">
+          <button type="button" class="btn-secundario" data-cerrar-modal="modal-password">Cancelar</button>
+          <button type="submit" class="btn-principal">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+    <!-- ===== MODAL: MARCAR RETIRO ===== -->
+  <div id="modal-retiro" class="modal-fondo" style="display:none;">
+    <div class="modal-caja">
+      <h2>Marcar retiro</h2>
+      <div id="retiro-info" class="retiro-info"></div>
+      <form id="form-retiro">
+        <input type="hidden" id="retiro-id-registro">
+        <div class="campo">
+          <label for="retiro-operador">Vigilador que autoriza el retiro *</label>
+          <input type="text" id="retiro-operador" required>
+        </div>
+        <p class="texto-ayuda">La fecha y hora se registran automáticamente al confirmar.</p>
+        <p id="retiro-mensaje" class="mensaje"></p>
+        <div class="modal-acciones">
+          <button type="button" class="btn-secundario" data-cerrar-modal="modal-retiro">Cancelar</button>
+          <button type="submit" class="btn-principal">Confirmar retiro</button>
+        </div>
+      </form>
+    </div>
+  </div><!-- ===== MODAL: CARGA MASIVA ===== -->
+  <div id="modal-carga-masiva" class="modal-fondo" style="display:none;">
+    <div class="modal-caja modal-caja-grande">
+      <h2>Carga masiva de visitantes</h2>
+      <div id="paso-pegar">
+        <p class="texto-ayuda">Pegá los DNI uno por línea, o escaneá varios seguidos con el lector. Después apretá "Procesar".</p>
+        <div class="campo"><label for="carga-texto">DNI escaneados o pegados</label><textarea id="carga-texto" rows="8"></textarea></div>
+        <p id="carga-mensaje" class="mensaje"></p>
+        <div class="modal-acciones">
+          <button type="button" class="btn-secundario" data-cerrar-modal="modal-carga-masiva">Cancelar</button>
+          <button type="button" id="btn-procesar-carga" class="btn-principal">Procesar</button>
+        </div>
+      </div>
+      <div id="paso-revisar" style="display:none;">
+        <p class="texto-ayuda">Revisá los datos y completá los campos comunes.</p>
+        <div class="tabla-scroll">
+          <table class="tabla-carga">
+            <thead><tr><th>#</th><th>DNI</th><th>Apellido</th><th>Nombre</th><th></th></tr></thead>
+            <tbody id="tabla-carga-body"></tbody>
+          </table>
+        </div>
+        <h3 class="subtitulo-seccion">Datos comunes</h3>
+        <div class="campo"><label for="carga-motivo">Motivo *</label><select id="carga-motivo" required><option value="">Seleccionar...</option><option value="Proveedor">Proveedor</option><option value="Visita">Visita</option><option value="Mantenimiento">Mantenimiento</option><option value="Entrevista">Entrevista</option><option value="Otro">Otro</option></select></div>
+        <div class="campo"><label for="carga-visitado">Visitado *</label><input type="text" id="carga-visitado" required></div>
+        <div class="campo"><label for="carga-empresa">Empresa *</label><input type="text" id="carga-empresa" required></div>
+        <div class="campo"><label for="carga-patente">Patente (opcional)</label><input type="text" id="carga-patente"></div>
+        <div class="campo"><label for="carga-operador">Operador *</label><input type="text" id="carga-operador" required></div>
+        <p id="carga-mensaje-2" class="mensaje"></p>
+        <div class="modal-acciones">
+          <button type="button" id="btn-volver-carga" class="btn-secundario">Volver</button>
+          <button type="button" id="btn-registrar-todos" class="btn-principal">Registrar todos</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SPINNER ===== -->
+  <div id="spinner-global" class="spinner-global" style="display:none;">
+    <div class="spinner-circulo"></div>
+    <p id="spinner-texto" class="spinner-texto">Cargando...</p>
+  </div>
+
+  <!-- ===== LIBRERÍAS ===== -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
+  <script src="config.js"></script>
+  <script src="db.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
