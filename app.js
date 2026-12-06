@@ -37,6 +37,24 @@ function formatearFecha(iso) {
     return String(iso);
   }
 }
+// Formatea la fecha de alta de guardias/usuarios.
+// El server puede guardar "YYYY-MM-DD" (solo fecha) o ISO completo con hora.
+function formatearFechaAlta(valor) {
+  if (!valor) return '';
+  try {
+    const soloFecha = String(valor).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (soloFecha) {
+      return `${soloFecha[3]}/${soloFecha[2]}/${soloFecha[1]}`;
+    }
+    return new Date(valor).toLocaleString('es-AR', {
+      day: '2-digit', month: '2-digit', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', hour12: false,
+      timeZone: 'America/Argentina/Buenos_Aires'
+    });
+  } catch (e) {
+    return String(valor);
+  }
+}
 
 
 // ===== Paleta OCASA para gráficos =====
@@ -65,6 +83,9 @@ function ocultarSpinner() {
 
 let SESION = null;
 let registrosVisibles = [];
+let totalRegistros = 0;       // total del server (con filtros)
+let offsetActual = 0;         // cuántos ya trajimos
+const LIMITE_HISTORIAL = 50;  // registros por página
 let chartDias = null, chartGuardias = null, chartMotivos = null;
 let timerFiltro = null;
 let fpDesde, fpHasta, fpStatsDesde, fpStatsHasta;
@@ -764,18 +785,33 @@ async function prepararHistorial() {
   }
 }
 
-async function cargarHistorialAdmin() {
+async function cargarHistorialAdmin(offset, acumular) {
+  if (offset === undefined) offset = 0;
+  if (acumular === undefined) acumular = false;
+
   const lista = document.getElementById('lista-historial');
   const vacio = document.getElementById('historial-vacio');
-  lista.innerHTML = '';
+  const contenedorMas = document.getElementById('contenedor-cargar-mas');
+  const contador = document.getElementById('contador-historial');
+
+  if (!acumular) {
+    lista.innerHTML = '';
+    offset = 0;
+  }
   vacio.style.display = 'none';
+
   if (!navigator.onLine) {
     vacio.textContent = 'Sin conexión';
     vacio.style.display = 'block';
     registrosVisibles = [];
+    totalRegistros = 0;
+    offsetActual = 0;
+    if (contador) contador.textContent = '';
+    if (contenedorMas) contenedorMas.style.display = 'none';
     return;
   }
-  mostrarSpinner('Cargando registros...');
+
+  mostrarSpinner(acumular ? 'Cargando más...' : 'Cargando registros...');
   try {
     const body = {
       token: CONFIG.TOKEN,
@@ -783,7 +819,9 @@ async function cargarHistorialAdmin() {
       token_sesion: SESION.token_sesion,
       filtro_guardia: document.getElementById('filtro-guardia').value,
       fecha_desde: document.getElementById('filtro-fecha-desde').value,
-      fecha_hasta: document.getElementById('filtro-fecha-hasta').value
+      fecha_hasta: document.getElementById('filtro-fecha-hasta').value,
+      offset: offset,
+      limite: LIMITE_HISTORIAL
     };
     const r = await fetch(CONFIG.URL_SERVIDOR, {
       method: 'POST',
@@ -794,30 +832,67 @@ async function cargarHistorialAdmin() {
     if (!d.ok || !d.registros) {
       vacio.textContent = 'Error';
       vacio.style.display = 'block';
-      registrosVisibles = [];
       return;
     }
-    registrosVisibles = d.registros;
-    if (d.registros.length === 0) {
+
+    totalRegistros = d.total || d.registros.length;
+    offsetActual = offset + d.registros.length;
+
+    if (acumular) {
+      registrosVisibles = registrosVisibles.concat(d.registros);
+    } else {
+      registrosVisibles = d.registros;
+    }
+
+    if (registrosVisibles.length === 0) {
       vacio.textContent = 'No hay registros';
       vacio.style.display = 'block';
+      if (contador) contador.textContent = '(0)';
+      if (contenedorMas) contenedorMas.style.display = 'none';
       return;
     }
-    d.registros.forEach((r) => lista.appendChild(crearTarjetaRegistro(r)));
+
+    // Renderizar
+    if (!acumular) lista.innerHTML = '';
+    d.registros.forEach((reg) => lista.appendChild(crearTarjetaRegistro(reg)));
+
+    // Contador
+    if (contador) contador.textContent = '(' + totalRegistros + ')';
+
+    // Botón "Cargar más"
+    if (contenedorMas) {
+      if (registrosVisibles.length < totalRegistros) {
+        const restantes = totalRegistros - registrosVisibles.length;
+        const btn = document.getElementById('btn-cargar-mas');
+        btn.textContent = 'Cargar más (' + restantes + ' restantes)';
+        contenedorMas.style.display = 'block';
+      } else {
+        contenedorMas.style.display = 'none';
+      }
+    }
   } catch (e) {
     vacio.textContent = 'Error de conexión';
     vacio.style.display = 'block';
-    registrosVisibles = [];
   } finally {
     ocultarSpinner();
   }
 }
 
-async function cargarHistorialGuardia() {
+async function cargarHistorialGuardia(offset, acumular) {
+  if (offset === undefined) offset = 0;
+  if (acumular === undefined) acumular = false;
+
   const lista = document.getElementById('lista-historial');
   const vacio = document.getElementById('historial-vacio');
-  lista.innerHTML = '';
+  const contenedorMas = document.getElementById('contenedor-cargar-mas');
+  const contador = document.getElementById('contador-historial');
+
+  if (!acumular) {
+    lista.innerHTML = '';
+    offset = 0;
+  }
   vacio.style.display = 'none';
+
   if (!navigator.onLine) {
     vacio.textContent = 'Sin conexión. Mostrando registros locales.';
     vacio.style.display = 'block';
@@ -825,21 +900,31 @@ async function cargarHistorialGuardia() {
       const regs = await obtenerRegistros();
       const propios = regs.filter((r) => r.guardia === SESION.guardia);
       registrosVisibles = propios;
+      totalRegistros = propios.length;
+      offsetActual = propios.length;
       if (propios.length > 0) {
         vacio.style.display = 'none';
+        if (!acumular) lista.innerHTML = '';
         propios.forEach((r) => lista.appendChild(crearTarjetaRegistro(r)));
+        if (contador) contador.textContent = '(' + totalRegistros + ')';
+      } else {
+        if (contador) contador.textContent = '(0)';
       }
+      if (contenedorMas) contenedorMas.style.display = 'none';
     } catch (e) {}
     return;
   }
-  mostrarSpinner('Cargando registros...');
+
+  mostrarSpinner(acumular ? 'Cargando más...' : 'Cargando registros...');
   try {
     const body = {
       token: CONFIG.TOKEN,
       accion: 'obtenerRegistrosGuardia',
       token_sesion: SESION.token_sesion,
       fecha_desde: document.getElementById('filtro-fecha-desde').value,
-      fecha_hasta: document.getElementById('filtro-fecha-hasta').value
+      fecha_hasta: document.getElementById('filtro-fecha-hasta').value,
+      offset: offset,
+      limite: LIMITE_HISTORIAL
     };
     const r = await fetch(CONFIG.URL_SERVIDOR, {
       method: 'POST',
@@ -850,20 +935,44 @@ async function cargarHistorialGuardia() {
     if (!d.ok || !d.registros) {
       vacio.textContent = 'Error';
       vacio.style.display = 'block';
-      registrosVisibles = [];
       return;
     }
-    registrosVisibles = d.registros;
-    if (d.registros.length === 0) {
+
+    totalRegistros = d.total || d.registros.length;
+    offsetActual = offset + d.registros.length;
+
+    if (acumular) {
+      registrosVisibles = registrosVisibles.concat(d.registros);
+    } else {
+      registrosVisibles = d.registros;
+    }
+
+    if (registrosVisibles.length === 0) {
       vacio.textContent = 'No hay registros';
       vacio.style.display = 'block';
+      if (contador) contador.textContent = '(0)';
+      if (contenedorMas) contenedorMas.style.display = 'none';
       return;
     }
-    d.registros.forEach((r) => lista.appendChild(crearTarjetaRegistro(r)));
+
+    if (!acumular) lista.innerHTML = '';
+    d.registros.forEach((reg) => lista.appendChild(crearTarjetaRegistro(reg)));
+
+    if (contador) contador.textContent = '(' + totalRegistros + ')';
+
+    if (contenedorMas) {
+      if (registrosVisibles.length < totalRegistros) {
+        const restantes = totalRegistros - registrosVisibles.length;
+        const btn = document.getElementById('btn-cargar-mas');
+        btn.textContent = 'Cargar más (' + restantes + ' restantes)';
+        contenedorMas.style.display = 'block';
+      } else {
+        contenedorMas.style.display = 'none';
+      }
+    }
   } catch (e) {
     vacio.textContent = 'Error de conexión';
     vacio.style.display = 'block';
-    registrosVisibles = [];
   } finally {
     ocultarSpinner();
   }
@@ -872,12 +981,34 @@ async function cargarHistorialGuardia() {
 function crearTarjetaRegistro(r) {
   const t = document.createElement('div');
   t.className = 'tarjeta-registro ' + (r.estado_sync === 'sincronizado' ? 'sincronizado' : '');
-  const fecha = formatearFecha(r.fecha_hora);
+  const fechaIngreso = formatearFecha(r.fecha_hora);
   const et = r.estado_sync === 'sincronizado'
     ? '<span class="etiqueta-sincronizado">Sincronizado</span>'
     : '<span class="etiqueta-pendiente">Pendiente</span>';
-  t.innerHTML = `<div class="linea1"><span>${r.apellido}, ${r.nombre}</span>${et}</div><div class="linea2">DNI ${r.dni} · ${r.motivo} · ${fecha}<br>Visita: ${r.visitado} · Empresa: ${r.empresa} · Operador: ${r.operador}<br><strong>Guardia: ${r.guardia}</strong></div>`;
+
+  // Info del retiro (si la visita ya salió)
+  let bloqueRetiro = '';
+  if (r.estado_visita === 'retirado' && r.fecha_hora_retiro) {
+    const fechaRetiro = formatearFecha(r.fecha_hora_retiro);
+    bloqueRetiro = `<br><span class="info-retiro">↩ Retiró: ${fechaRetiro} · Operador: ${r.operador_retiro || '-'} · Guardia: ${r.guardia_retiro || '-'}</span>`;
+  } else if (r.estado_visita === 'dentro') {
+    bloqueRetiro = `<br><span class="info-dentro">⏳ Aún dentro del predio</span>`;
+  }
+
+  t.innerHTML = `<div class="linea1"><span>${r.apellido}, ${r.nombre}</span>${et}</div><div class="linea2">DNI ${r.dni} · ${r.motivo} · Ingresó: ${fechaIngreso}<br>Visita: ${r.visitado} · Empresa: ${r.empresa} · Operador: ${r.operador}<br><strong>Guardia ingreso: ${r.guardia}</strong>${bloqueRetiro}</div>`;
   return t;
+}
+
+// Botón "Cargar más"
+const btnCargarMas = document.getElementById('btn-cargar-mas');
+if (btnCargarMas) {
+  btnCargarMas.addEventListener('click', async () => {
+    if (SESION && SESION.rol === 'admin') {
+      await cargarHistorialAdmin(offsetActual, true);
+    } else {
+      await cargarHistorialGuardia(offsetActual, true);
+    }
+  });
 }
 
 document.getElementById('btn-actualizar-historial').addEventListener('click', async () => {
@@ -892,16 +1023,16 @@ document.getElementById('btn-actualizar-historial').addEventListener('click', as
 });
 
 document.getElementById('btn-aplicar-filtros').addEventListener('click', () => {
-  if (SESION && SESION.rol === 'admin') cargarHistorialAdmin();
-  else cargarHistorialGuardia();
+  if (SESION && SESION.rol === 'admin') cargarHistorialAdmin(0, false);
+  else cargarHistorialGuardia(0, false);
 });
 
 document.getElementById('btn-limpiar-filtros').addEventListener('click', () => {
   if (fpDesde) fpDesde.clear();
   if (fpHasta) fpHasta.clear();
   document.getElementById('filtro-guardia').value = '';
-  if (SESION && SESION.rol === 'admin') cargarHistorialAdmin();
-  else cargarHistorialGuardia();
+  if (SESION && SESION.rol === 'admin') cargarHistorialAdmin(0, false);
+  else cargarHistorialGuardia(0, false);
 });
 
 // ============================================================
@@ -1027,7 +1158,8 @@ async function cargarUsuariosAdmin() {
       const er = u.rol === 'admin' ? '<span class="etiqueta-admin">Admin</span>' : '<span class="etiqueta-guardia">Guardia</span>';
       const ee = u.estado !== 'activo' ? '<span class="etiqueta-inactivo">Inactivo</span>' : '';
       const propio = SESION && SESION.usuario === u.usuario;
-      t.innerHTML = `<div class="linea1"><span>${u.usuario}</span><div class="acciones-tarjeta">${er} ${ee}<button class="btn-editar-tarjeta" data-usuario="${u.usuario}" ${propio ? 'disabled' : ''}>Editar</button></div></div><div class="linea2">Guardia: ${u.id_guardia || '-'} · Estado: ${u.estado}</div>`;
+      const altaFormateada = formatearFechaAlta(u.fecha_alta);
+      t.innerHTML = `<div class="linea1"><span>${u.usuario}</span><div class="acciones-tarjeta">${er} ${ee}<button class="btn-editar-tarjeta" data-usuario="${u.usuario}" ${propio ? 'disabled' : ''}>Editar</button></div></div><div class="linea2">Guardia: ${u.id_guardia || '-'}${altaFormateada ? ' · Alta: ' + altaFormateada : ''}</div>`;
       lista.appendChild(t);
     });
     lista.querySelectorAll('.btn-editar-tarjeta').forEach((b) => b.addEventListener('click', () => {
@@ -1653,6 +1785,54 @@ async function cargarPendientes() {
         return;
       }
       locales.forEach((r) => lista.appendChild(crearTarjetaPendiente(r)));
+      async function forzarRetiro(registro) {
+  if (!SESION || SESION.rol !== 'admin') {
+    alert('Solo administradores pueden forzar retiros');
+    return;
+  }
+  const confirmar = confirm(
+    `¿Forzar retiro de ${registro.apellido}, ${registro.nombre}?\n\n` +
+    `DNI ${registro.dni} · ${registro.motivo}\n\n` +
+    `Esto cierra la visita inmediatamente, sin pedir operador.\n` +
+    `Queda registrado como "FORZADO-ADMIN" para poder identificarlo.`
+  );
+  if (!confirmar) return;
+
+  const datosRetiro = {
+    fecha_hora_retiro: new Date().toISOString(),
+    operador_retiro: 'FORZADO-ADMIN: ' + SESION.usuario,
+    guardia_retiro: 'sistema'
+  };
+
+  // 1) Guardar local
+  try {
+    await marcarRetiroLocal(registro.id_registro, datosRetiro);
+  } catch (e) {
+    alert('Error al guardar localmente: ' + e.message);
+    return;
+  }
+
+  // 2) Intentar subir al server
+  let mensaje = '';
+  if (navigator.onLine && SESION && !SESION.offline) {
+    try {
+      await enviarRetiroAlServidor({
+        id_registro: registro.id_registro,
+        ...datosRetiro
+      });
+      await marcarRetiroSincronizado(registro.id_registro);
+      mensaje = 'Retiro forzado y sincronizado';
+    } catch (e) {
+      mensaje = 'Retiro forzado guardado localmente (se sincronizará)';
+    }
+  } else {
+    mensaje = 'Retiro forzado guardado localmente (sin conexión)';
+  }
+
+  mostrarMensaje(mensaje, 'ok');
+  await cargarPendientes();
+  await actualizarBadgePendientes();
+}
     } catch (e) {
       vacio.textContent = 'Error al leer locales';
       vacio.style.display = 'block';
@@ -1694,6 +1874,10 @@ function crearTarjetaPendiente(r) {
   const t = document.createElement('div');
   t.className = 'tarjeta-registro pendiente-dentro';
   const fecha = formatearFecha(r.fecha_hora);
+  const esAdmin = SESION && SESION.rol === 'admin';
+  const botonForzar = esAdmin
+    ? `<button class="btn-forzar-retiro" data-id="${r.id_registro}" title="Cerrar visita sin confirmación (solo admin)">⚡ Forzar retiro</button>`
+    : '';
   t.innerHTML = `
     <div class="linea1">
       <span>${r.apellido}, ${r.nombre}</span>
@@ -1705,10 +1889,15 @@ function crearTarjetaPendiente(r) {
       <strong>Guardia ingreso: ${r.guardia}</strong>
     </div>
     <div class="acciones-tarjeta-pendiente">
+      ${botonForzar}
       <button class="btn-principal-chico btn-marcar-retiro" data-id="${r.id_registro}">Marcar retiro</button>
     </div>
   `;
   t.querySelector('.btn-marcar-retiro').addEventListener('click', () => abrirModalRetiro(r));
+  const btnForzar = t.querySelector('.btn-forzar-retiro');
+  if (btnForzar) {
+    btnForzar.addEventListener('click', () => forzarRetiro(r));
+  }
   return t;
 }
 
@@ -1798,4 +1987,56 @@ if (btnTogglePassword && inputLoginPassword) {
 // ============================================================
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').then(() => console.log('SW registrado')).catch((e) => console.error(e));
+}
+// ============================================================
+// FORZAR RETIRO (solo admin)
+// ============================================================
+async function forzarRetiro(registro) {
+  if (!SESION || SESION.rol !== 'admin') {
+    alert('Solo administradores pueden forzar retiros');
+    return;
+  }
+
+  const confirmar = confirm(
+    '¿Forzar retiro de ' + registro.apellido + ', ' + registro.nombre + '?\n\n' +
+    'DNI ' + registro.dni + ' · ' + registro.motivo + '\n\n' +
+    'Esto cierra la visita inmediatamente, sin pedir operador.\n' +
+    'Queda registrado como "FORZADO-ADMIN" para poder identificarlo.'
+  );
+  if (!confirmar) return;
+
+  const datosRetiro = {
+    fecha_hora_retiro: new Date().toISOString(),
+    operador_retiro: 'FORZADO-ADMIN: ' + SESION.usuario,
+    guardia_retiro: 'sistema'
+  };
+
+  // 1) Guardar local
+  try {
+    await marcarRetiroLocal(registro.id_registro, datosRetiro);
+  } catch (e) {
+    alert('Error al guardar localmente: ' + e.message);
+    return;
+  }
+
+  // 2) Intentar subir al server
+  let mensaje;
+  if (navigator.onLine && SESION && !SESION.offline) {
+    try {
+      await enviarRetiroAlServidor({
+        id_registro: registro.id_registro,
+        ...datosRetiro
+      });
+      await marcarRetiroSincronizado(registro.id_registro);
+      mensaje = 'Retiro forzado y sincronizado';
+    } catch (e) {
+      mensaje = 'Retiro forzado local (se sincronizará): ' + e.message;
+    }
+  } else {
+    mensaje = 'Retiro forzado local (sin conexión)';
+  }
+
+  mostrarMensaje(mensaje, 'ok');
+  await cargarPendientes();
+  await actualizarBadgePendientes();
 }
