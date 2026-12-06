@@ -1,4 +1,4 @@
-const CACHE_NAME = 'registro-visitas-v16';
+const CACHE_NAME = 'registro-visitas-v17';
 const ARCHIVOS = [
   './',
   './index.html',
