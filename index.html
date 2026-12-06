@@ -102,7 +102,7 @@
       <!-- ===== VISTA HISTORIAL ===== -->
       <section id="vista-historial" class="vista">
         <div class="historial-encabezado">
-          <h2>Historial de registros</h2>
+           <h2>Historial de registros <span id="contador-historial" class="contador-total"></span></h2>
           <div class="botones-historial">
             <button id="btn-sincronizar" class="btn-secundario">Sincronizar ahora</button>
             <button id="btn-actualizar-historial" class="btn-secundario">Actualizar</button>
@@ -120,7 +120,10 @@
 <button id="btn-limpiar-filtros" class="btn-secundario-chico">Limpiar</button>
         </div>
         <p id="historial-vacio" class="texto-vacio">No hay registros guardados todavía.</p>
-        <div id="lista-historial" class="lista-historial"></div>
+<div id="lista-historial" class="lista-historial"></div>
+<div id="contenedor-cargar-mas" class="contenedor-cargar-mas" style="display:none;">
+  <button id="btn-cargar-mas" class="btn-secundario">Cargar más (50 restantes)</button>
+</div>
       </section>
             <!-- ===== VISTA PENDIENTES ===== -->
       <section id="vista-pendientes" class="vista">
