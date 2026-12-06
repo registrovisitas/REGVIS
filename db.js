@@ -136,22 +136,27 @@ async function marcarRetiroLocal(idRegistro, datosRetiro) {
     const getRequest = store.get(idRegistro);
     getRequest.onsuccess = () => {
       const registro = getRequest.result;
-      if (!registro) {
-        reject(new Error('Registro no encontrado: ' + idRegistro));
-        return;
+
+      // Si NO existe en local, creamos uno mínimo con los datos que tenemos
+      // (no hace falta que tenga todos los campos, porque el server ya lo tiene)
+      const base = registro || {
+        id_registro: idRegistro,
+        estado_sync: 'pendiente_retiro'
+      };
+
+      base.estado_visita = 'retirado';
+      base.fecha_hora_retiro = datosRetiro.fecha_hora_retiro || new Date().toISOString();
+      base.operador_retiro = datosRetiro.operador_retiro || '';
+      base.guardia_retiro = datosRetiro.guardia_retiro || '';
+
+      // Si existía y estaba sincronizado, pasa a 'pendiente_retiro'
+      // Si no existía, ya lo dejamos como 'pendiente_retiro'
+      if (registro && registro.estado_sync === 'sincronizado') {
+        base.estado_sync = 'pendiente_retiro';
       }
-      registro.estado_visita = 'retirado';
-      registro.fecha_hora_retiro = datosRetiro.fecha_hora_retiro || new Date().toISOString();
-      registro.operador_retiro = datosRetiro.operador_retiro || '';
-      registro.guardia_retiro = datosRetiro.guardia_retiro || '';
-      // Si el registro original todavía no se había subido, sigue siendo 'pendiente'
-      // y al subirse va con estado_visita = 'retirado' y los datos del retiro.
-      // Si ya estaba sincronizado, pasa a 'pendiente_retiro'.
-      if (registro.estado_sync === 'sincronizado') {
-        registro.estado_sync = 'pendiente_retiro';
-      }
-      const putRequest = store.put(registro);
-      putRequest.onsuccess = () => resolve(registro);
+
+      const putRequest = store.put(base);
+      putRequest.onsuccess = () => resolve(base);
       putRequest.onerror = (evento) => reject(evento.target.error);
     };
     getRequest.onerror = (evento) => reject(evento.target.error);
