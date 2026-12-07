@@ -429,6 +429,15 @@ btnCerrarSesion.addEventListener('click', async () => {
 btnCambiarPassword.addEventListener('click', () => {
   document.getElementById('form-password').reset();
   document.getElementById('modal-password-mensaje').textContent = '';
+  // Resetear los ojos
+  ['password-actual', 'password-nueva', 'password-repetir'].forEach((id) => {
+    const input = document.getElementById(id);
+    if (input) input.type = 'password';
+  });
+  ['btn-ojo-password-actual', 'btn-ojo-password-nueva', 'btn-ojo-password-repetir'].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (btn) btn.textContent = '👁️';
+  });
   abrirModal('modal-password');
   document.getElementById('password-actual').focus();
 });
@@ -1303,6 +1312,11 @@ document.getElementById('btn-nuevo-usuario').addEventListener('click', async () 
   document.getElementById('usuario-password').value = '';
   document.getElementById('usuario-password').required = true;
   document.getElementById('campo-password-usuario').style.display = 'flex';
+    // Resetear el ojo de la contraseña
+  const inputPass = document.getElementById('usuario-password');
+  if (inputPass) inputPass.type = 'password';
+  const ojoPass = document.getElementById('btn-ojo-usuario-password');
+  if (ojoPass) ojoPass.textContent = '👁️';
   document.getElementById('usuario-rol').value = 'guardia';
   document.getElementById('campo-estado-usuario').style.display = 'none';
   document.getElementById('modal-usuario-mensaje').textContent = '';
@@ -1344,7 +1358,13 @@ async function abrirModalEditarUsuario(u) {
   document.getElementById('usuario-rol').value = u.rol;
   document.getElementById('usuario-estado').value = u.estado;
   document.getElementById('campo-estado-usuario').style.display = 'flex';
-  document.getElementById('modal-usuario-mensaje').textContent = '';
+  document.getElementById('campo-password-usuario').style.display = 'flex';
+  // Resetear el ojo de la contraseña
+  const inputPass = document.getElementById('usuario-password');
+  if (inputPass) inputPass.type = 'password';
+  const ojoPass = document.getElementById('btn-ojo-usuario-password');
+  if (ojoPass) ojoPass.textContent = '👁️';
+   document.getElementById('modal-usuario-mensaje').textContent = '';
   const sel = document.getElementById('usuario-guardia');
   sel.innerHTML = '<option value="">Cargando...</option>';
   abrirModal('modal-usuario');
@@ -1983,6 +2003,38 @@ if (btnTogglePassword && inputLoginPassword) {
     btnTogglePassword.textContent = esPassword ? '🙈' : '👁️';
   });
 }
+// ============================================================
+// TOGGLE MOSTRAR/OCULTAR CONTRASEÑA (MODAL USUARIO)
+// ============================================================
+const btnOjoUsuario = document.getElementById('btn-ojo-usuario-password');
+const inputUsuarioPassword = document.getElementById('usuario-password');
+
+if (btnOjoUsuario && inputUsuarioPassword) {
+  btnOjoUsuario.addEventListener('click', (e) => {
+    e.preventDefault();
+    const esPassword = inputUsuarioPassword.type === 'password';
+    inputUsuarioPassword.type = esPassword ? 'text' : 'password';
+    btnOjoUsuario.textContent = esPassword ? '🙈' : '👁️';
+  });
+}
+// ============================================================
+// TOGGLE MOSTRAR/OCULTAR CONTRASEÑA (MODAL CAMBIAR CONTRASEÑA)
+// ============================================================
+function configurarOjo(inputId, botonId) {
+  const input = document.getElementById(inputId);
+  const boton = document.getElementById(botonId);
+  if (!input || !boton) return;
+  boton.addEventListener('click', (e) => {
+    e.preventDefault();
+    const esPassword = input.type === 'password';
+    input.type = esPassword ? 'text' : 'password';
+    boton.textContent = esPassword ? '🙈' : '👁️';
+  });
+}
+
+configurarOjo('password-actual', 'btn-ojo-password-actual');
+configurarOjo('password-nueva', 'btn-ojo-password-nueva');
+configurarOjo('password-repetir', 'btn-ojo-password-repetir');
 // SERVICE WORKER
 // ============================================================
 if ('serviceWorker' in navigator) {
