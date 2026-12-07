@@ -1047,28 +1047,94 @@ document.getElementById('btn-limpiar-filtros').addEventListener('click', () => {
 // ============================================================
 // EXPORTAR CSV
 // ============================================================
-document.getElementById('btn-exportar-csv').addEventListener('click', () => {
-  if (!registrosVisibles || registrosVisibles.length === 0) {
+document.getElementById('btn-exportar-csv').addEventListener('click', async () => {
+  if (!SESION) return;
+
+  mostrarSpinner('Preparando CSV...');
+  let todosLosRegistros = [];
+  try {
+    if (navigator.onLine) {
+      // Pedir TODOS los registros del filtro (sin paginar)
+      const body = {
+        token: CONFIG.TOKEN,
+        accion: SESION.rol === 'admin' ? 'obtenerRegistros' : 'obtenerRegistrosGuardia',
+        token_sesion: SESION.token_sesion,
+        offset: 0,
+        limite: 100000 // límite altísimo para traer todos
+      };
+      if (SESION.rol === 'admin') {
+        body.filtro_guardia = document.getElementById('filtro-guardia').value;
+      }
+      body.fecha_desde = document.getElementById('filtro-fecha-desde').value;
+      body.fecha_hasta = document.getElementById('filtro-fecha-hasta').value;
+
+      const r = await fetch(CONFIG.URL_SERVIDOR, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify(body)
+      });
+      const d = await r.json();
+      if (!d.ok || !d.registros) {
+        ocultarSpinner();
+        alert('Error al traer los registros del server');
+        return;
+      }
+      todosLosRegistros = d.registros;
+    } else {
+      // Offline: usar los registros locales
+      todosLosRegistros = registrosVisibles;
+    }
+  } catch (e) {
+    ocultarSpinner();
+    alert('Error de conexión al exportar');
+    return;
+  }
+  ocultarSpinner();
+
+  if (todosLosRegistros.length === 0) {
     alert('No hay registros para exportar');
     return;
   }
-  const enc = ['Fecha y hora', 'DNI', 'Apellido', 'Nombre', 'Motivo', 'Visitado', 'Empresa', 'Patente', 'Operador', 'Guardia', 'Estado'];
+
+  const enc = [
+    'Fecha y hora ingreso', 'DNI', 'Apellido', 'Nombre', 'Motivo', 'Visitado', 'Empresa', 'Patente', 'Operador ingreso', 'Guardia ingreso', 'Estado sync',
+    'Estado visita', 'Fecha y hora retiro', 'Operador retiro', 'Guardia retiro'
+  ];
   const esc = (v) => {
     const s = String(v == null ? '' : v);
     return (s.includes(';') || s.includes('"') || s.includes('\n')) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
   const fmt = (iso) => {
+    if (!iso) return '';
     try {
-      const d = new Date(iso);
-      const p = (n) => String(n).padStart(2, '0');
-      return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+      return new Date(iso).toLocaleString('es-AR', {
+        day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit', hour12: false,
+        timeZone: 'America/Argentina/Buenos_Aires'
+      });
     } catch (e) {
-      return iso;
+      return String(iso);
     }
   };
   const filas = [enc.join(';')];
-  registrosVisibles.forEach((r) =>
-    filas.push([esc(fmt(r.fecha_hora)), esc(r.dni), esc(r.apellido), esc(r.nombre), esc(r.motivo), esc(r.visitado), esc(r.empresa), esc(r.patente), esc(r.operador), esc(r.guardia), esc(r.estado_sync)].join(';'))
+  todosLosRegistros.forEach((r) =>
+    filas.push([
+      esc(fmt(r.fecha_hora)),
+      esc(r.dni),
+      esc(r.apellido),
+      esc(r.nombre),
+      esc(r.motivo),
+      esc(r.visitado),
+      esc(r.empresa),
+      esc(r.patente),
+      esc(r.operador),
+      esc(r.guardia),
+      esc(r.estado_sync),
+      esc(r.estado_visita || 'dentro'),
+      esc(fmt(r.fecha_hora_retiro)),
+      esc(r.operador_retiro || ''),
+      esc(r.guardia_retiro || '')
+    ].join(';'))
   );
   const csv = '\uFEFF' + filas.join('\r\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
