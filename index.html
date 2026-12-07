@@ -223,7 +223,11 @@
       <form id="form-usuario">
         <input type="hidden" id="usuario-modo" value="crear">
         <div class="campo"><label for="usuario-nombre">Usuario *</label><input type="text" id="usuario-nombre" required></div>
-        <div class="campo" id="campo-password-usuario"><label for="usuario-password">Contraseña * (mín. 6)</label><input type="password" id="usuario-password" minlength="6"></div>
+        <div class="campo campo-password" id="campo-password-usuario">
+  <label for="usuario-password">Contraseña * (mín. 6)</label>
+  <input type="password" id="usuario-password" minlength="6">
+  <button type="button" id="btn-ojo-usuario-password" class="btn-ojo" title="Mostrar/ocultar contraseña">👁️</button>
+</div>
         <div class="campo"><label for="usuario-rol">Rol *</label><select id="usuario-rol" required><option value="guardia">Guardia</option><option value="admin">Administrador</option></select></div>
         <div class="campo"><label for="usuario-guardia">Guardia *</label><select id="usuario-guardia" required><option value="">Cargando...</option></select></div>
         <div class="campo" id="campo-estado-usuario" style="display:none;"><label for="usuario-estado">Estado *</label><select id="usuario-estado"><option value="activo">Activo</option><option value="inactivo">Inactivo</option></select></div>
@@ -241,9 +245,21 @@
     <div class="modal-caja">
       <h2>Cambiar mi contraseña</h2>
       <form id="form-password">
-        <div class="campo"><label for="password-actual">Contraseña actual *</label><input type="password" id="password-actual" required></div>
-        <div class="campo"><label for="password-nueva">Contraseña nueva * (mín. 6)</label><input type="password" id="password-nueva" required minlength="6"></div>
-        <div class="campo"><label for="password-repetir">Repetir contraseña nueva *</label><input type="password" id="password-repetir" required minlength="6"></div>
+        <div class="campo campo-password">
+  <label for="password-actual">Contraseña actual *</label>
+  <input type="password" id="password-actual" required>
+  <button type="button" id="btn-ojo-password-actual" class="btn-ojo" title="Mostrar/ocultar">👁️</button>
+</div>
+<div class="campo campo-password">
+  <label for="password-nueva">Contraseña nueva * (mín. 6)</label>
+  <input type="password" id="password-nueva" required minlength="6">
+  <button type="button" id="btn-ojo-password-nueva" class="btn-ojo" title="Mostrar/ocultar">👁️</button>
+</div>
+<div class="campo campo-password">
+  <label for="password-repetir">Repetir contraseña nueva *</label>
+  <input type="password" id="password-repetir" required minlength="6">
+  <button type="button" id="btn-ojo-password-repetir" class="btn-ojo" title="Mostrar/ocultar">👁️</button>
+</div>
         <p id="modal-password-mensaje" class="mensaje"></p>
         <div class="modal-acciones">
           <button type="button" class="btn-secundario" data-cerrar-modal="modal-password">Cancelar</button>
