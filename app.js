@@ -578,9 +578,11 @@ function parsearPDF417(texto) {
 }
 
 let timerEscaneo = null;
+let ultimoDniAutocompletado = ''; // para no repetir el autocompletado
+
 campoDni.addEventListener('input', () => {
   if (timerEscaneo) clearTimeout(timerEscaneo);
-  timerEscaneo = setTimeout(() => {
+  timerEscaneo = setTimeout(async () => {
     const v = campoDni.value;
     if (v.includes('"') && v.length > 30) {
       const d = parsearPDF417(v);
@@ -588,17 +590,73 @@ campoDni.addEventListener('input', () => {
         campoApellido.value = d.apellido;
         campoNombre.value = d.nombre;
         campoDni.value = d.dni;
+        await autocompletarPorDni(d.dni, 'pdf417');
         document.getElementById('motivo').focus();
-        mostrarMensaje('DNI cargado', 'ok');
       } else {
         mostrarMensaje('No se pudo leer el DNI', 'error');
       }
     }
   }, 150);
 });
+
 campoDni.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') e.preventDefault();
 });
+
+// Buscar cuando se escribe el DNI a mano (al salir del campo)
+campoDni.addEventListener('blur', async () => {
+  const dni = campoDni.value.trim();
+  if (dni && /^\d{7,8}$/.test(dni) && dni !== ultimoDniAutocompletado) {
+    await autocompletarPorDni(dni, 'manual');
+  }
+});
+
+async function autocompletarPorDni(dni, origen) {
+  if (!dni || !/^\d{7,8}$/.test(dni)) return;
+  if (dni === ultimoDniAutocompletado) return; // ya lo hicimos
+  ultimoDniAutocompletado = dni;
+
+  try {
+    const previos = await buscarPorDni(dni);
+    if (previos.length === 0) {
+      if (origen === 'pdf417') mostrarMensaje('DNI cargado (visitante nuevo)', 'ok');
+      return;
+    }
+
+    const ultimo = previos[0]; // el más reciente
+
+    // Autocompletar solo campos vacíos (para no pisar lo que ya puso el operador)
+    if (!campoApellido.value && ultimo.apellido) campoApellido.value = ultimo.apellido;
+    if (!campoNombre.value && ultimo.nombre) campoNombre.value = ultimo.nombre;
+    if (!campoApellido.value) campoApellido.value = ultimo.apellido || '';
+    if (!campoNombre.value) campoNombre.value = ultimo.nombre || '';
+
+    const campoEmpresa = document.getElementById('empresa');
+    if (campoEmpresa && !campoEmpresa.value && ultimo.empresa) campoEmpresa.value = ultimo.empresa;
+
+    const campoPatente = document.getElementById('patente');
+    if (campoPatente && !campoPatente.value && ultimo.patente) campoPatente.value = ultimo.patente;
+
+    const campoOperador = document.getElementById('operador');
+    if (campoOperador && !campoOperador.value && ultimo.operador) campoOperador.value = ultimo.operador;
+
+    const campoVisitado = document.getElementById('visitado');
+    if (campoVisitado && !campoVisitado.value && ultimo.visitado) campoVisitado.value = ultimo.visitado;
+
+    // Autocompletar motivo (el que usó la última vez)
+    const campoMotivo = document.getElementById('motivo');
+    if (campoMotivo && !campoMotivo.value && ultimo.motivo) campoMotivo.value = ultimo.motivo;
+
+    const veces = previos.length;
+    const fechaUltima = formatearFecha(ultimo.fecha_hora);
+    mostrarMensaje(
+      'Visitante ya registrado (' + veces + ' ' + (veces === 1 ? 'vez' : 'veces') + ', última: ' + fechaUltima + '). Datos autocompletados.',
+      'ok'
+    );
+  } catch (e) {
+    console.warn('Error buscando DNI:', e);
+  }
+}
 
 // ============================================================
 // SINCRONIZACIÓN
@@ -766,10 +824,16 @@ pestanas.forEach((p) => {
 // ============================================================
 async function prepararHistorial() {
   const filtros = document.getElementById('filtros-admin');
+  const selectGuardia = document.getElementById('filtro-guardia');
+  const labelGuardia = document.querySelector('label[for="filtro-guardia"]');
+
   if (SESION && SESION.rol === 'admin') {
+    // ADMIN: ve todos los filtros
     filtros.style.display = 'flex';
-    const sel = document.getElementById('filtro-guardia');
-    if (sel.options.length <= 1) {
+    if (selectGuardia) selectGuardia.style.display = '';
+    if (labelGuardia) labelGuardia.style.display = '';
+
+    if (selectGuardia.options.length <= 1) {
       try {
         const r = await fetch(CONFIG.URL_SERVIDOR, {
           method: 'POST',
@@ -782,14 +846,17 @@ async function prepararHistorial() {
             const o = document.createElement('option');
             o.value = g.nombre;
             o.textContent = g.nombre;
-            sel.appendChild(o);
+            selectGuardia.appendChild(o);
           });
         }
       } catch (e) {}
     }
     await cargarHistorialAdmin();
   } else {
-    filtros.style.display = 'none';
+    // GUARDIA: ve los filtros de fecha pero NO el selector de guardia
+    filtros.style.display = 'flex';
+    if (selectGuardia) selectGuardia.style.display = 'none';
+    if (labelGuardia) labelGuardia.style.display = 'none';
     await cargarHistorialGuardia();
   }
 }
