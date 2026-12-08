@@ -251,3 +251,20 @@ async function contarUsuariosLocales() {
     request.onerror = (evento) => reject(evento.target.error);
   });
 }
+async function buscarPorDni(dni) {
+  if (!dni) return [];
+  const db = await abrirDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(ALMACEN_REGISTROS, 'readonly');
+    const store = tx.objectStore(ALMACEN_REGISTROS);
+    const request = store.getAll();
+    request.onsuccess = () => {
+      const todos = request.result || [];
+      const coincidencias = todos.filter((r) => String(r.dni) === String(dni));
+      // Ordenar por fecha descendente (el más reciente primero)
+      coincidencias.sort((a, b) => (a.fecha_hora < b.fecha_hora ? 1 : -1));
+      resolve(coincidencias);
+    };
+    request.onerror = (evento) => reject(evento.target.error);
+  });
+}
