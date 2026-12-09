@@ -2168,6 +2168,121 @@ function configurarOjo(inputId, botonId) {
 configurarOjo('password-actual', 'btn-ojo-password-actual');
 configurarOjo('password-nueva', 'btn-ojo-password-nueva');
 configurarOjo('password-repetir', 'btn-ojo-password-repetir');
+
+// ============================================================
+// EXPORTAR ESTADÍSTICAS A PDF
+// ============================================================
+document.getElementById('btn-exportar-pdf').addEventListener('click', async () => {
+  if (!navigator.onLine) {
+    alert('Necesitás conexión para exportar');
+    return;
+  }
+  if (typeof window.jspdf === 'undefined' || typeof html2canvas === 'undefined') {
+    alert('Las librerías de PDF no cargaron. Recargá la página.');
+    return;
+  }
+
+  mostrarSpinner('Generando PDF...');
+  try {
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    const anchoPagina = 210;
+
+    // 1) Encabezado
+    pdf.setFillColor(60, 185, 191);
+    pdf.rect(0, 0, anchoPagina, 20, 'F');
+    pdf.setTextColor(255, 255, 255);
+    pdf.setFontSize(16);
+    pdf.setFont('helvetica', 'bold');
+    pdf.text('Reporte de Estadísticas', 14, 13);
+
+    // 2) Info de filtros
+    pdf.setTextColor(60, 60, 60);
+    pdf.setFontSize(9);
+    pdf.setFont('helvetica', 'normal');
+    const hoy = new Date().toLocaleString('es-AR', {
+      day: '2-digit', month: '2-digit', year: 'numeric',
+      hour: '2-digit', minute: '2-digit', hour12: false,
+      timeZone: 'America/Argentina/Buenos_Aires'
+    });
+    const desde = document.getElementById('stats-desde').value || 'Sin filtro';
+    const hasta = document.getElementById('stats-hasta').value || 'Sin filtro';
+    const guardia = document.getElementById('stats-guardia').value || 'Todas';
+    pdf.text('Generado: ' + hoy, 14, 28);
+    pdf.text('Filtro desde: ' + desde + '   |   Hasta: ' + hasta + '   |   Guardia: ' + guardia, 14, 33);
+
+    // 3) Números principales (tarjetas)
+    const total = document.getElementById('stats-total').textContent;
+    const unicos = document.getElementById('stats-unicos').textContent;
+    const guardias = document.getElementById('stats-guardias').textContent;
+
+    pdf.setFillColor(244, 246, 247);
+    pdf.roundedRect(14, 40, 58, 20, 3, 3, 'F');
+    pdf.roundedRect(76, 40, 58, 20, 3, 3, 'F');
+    pdf.roundedRect(138, 40, 58, 20, 3, 3, 'F');
+
+    pdf.setTextColor(60, 185, 191);
+    pdf.setFontSize(18);
+    pdf.setFont('helvetica', 'bold');
+    pdf.text(String(total), 43, 50, { align: 'center' });
+    pdf.text(String(unicos), 105, 50, { align: 'center' });
+    pdf.text(String(guardias), 167, 50, { align: 'center' });
+
+    pdf.setTextColor(94, 110, 118);
+    pdf.setFontSize(8);
+    pdf.setFont('helvetica', 'normal');
+    pdf.text('Total visitas', 43, 56, { align: 'center' });
+    pdf.text('Visitantes únicos', 105, 56, { align: 'center' });
+    pdf.text('Guardias activas', 167, 56, { align: 'center' });
+
+    // 4) Gráficos (capturar cada canvas como imagen)
+    pdf.setFontSize(11);
+    pdf.setTextColor(26, 43, 50);
+    pdf.setFont('helvetica', 'bold');
+
+    // Gráfico de días (ancho completo)
+    const canvasDias = document.getElementById('grafico-dias');
+    if (canvasDias) {
+      const imgDias = await html2canvas(canvasDias, { backgroundColor: '#ffffff', scale: 2 });
+      const imgData = imgDias.toDataURL('image/png');
+      pdf.text('Visitas por día', 14, 72);
+      pdf.addImage(imgData, 'PNG', 14, 76, 182, 60);
+    }
+
+    // Gráficos de dona (mitad y mitad)
+    const canvasGuardias = document.getElementById('grafico-guardias');
+    const canvasMotivos = document.getElementById('grafico-motivos');
+
+    if (canvasGuardias) {
+      const imgG = await html2canvas(canvasGuardias, { backgroundColor: '#ffffff', scale: 2 });
+      pdf.text('Por guardia', 14, 148);
+      pdf.addImage(imgG.toDataURL('image/png'), 'PNG', 14, 152, 90, 70);
+    }
+    if (canvasMotivos) {
+      const imgM = await html2canvas(canvasMotivos, { backgroundColor: '#ffffff', scale: 2 });
+      pdf.text('Por motivo', 106, 148);
+      pdf.addImage(imgM.toDataURL('image/png'), 'PNG', 106, 152, 90, 70);
+    }
+
+    // 5) Pie de página
+    pdf.setFontSize(7);
+    pdf.setTextColor(150, 150, 150);
+    pdf.text('Registro de Visitas - OCASA', 14, 290);
+    pdf.text('Página 1 de 1', anchoPagina - 14, 290, { align: 'right' });
+
+    // 6) Guardar
+    const fechaArchivo = new Date().toISOString().substring(0, 10);
+    pdf.save(`estadisticas_${fechaArchivo}.pdf`);
+
+    ocultarSpinner();
+    mostrarMensaje('PDF generado correctamente', 'ok');
+  } catch (e) {
+    ocultarSpinner();
+    console.error('Error generando PDF:', e);
+    alert('Error al generar el PDF: ' + e.message);
+  }
+});
+
 // SERVICE WORKER
 // ============================================================
 if ('serviceWorker' in navigator) {
