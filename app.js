@@ -259,13 +259,18 @@ function mostrarApp() {
   pantallaLogin.style.display = 'none';
   app.classList.remove('app-oculta');
   campoGuardia.value = SESION.guardia || '';
-  if (SESION.rol === 'admin') {
+
+  if (SESION.rol === 'master') {
+    badgeRol.textContent = 'Master';
+    badgeRol.className = 'badge-rol master';
+  } else if (SESION.rol === 'admin') {
     badgeRol.textContent = 'Admin';
     badgeRol.className = 'badge-rol';
   } else {
     badgeRol.textContent = 'Guardia';
     badgeRol.className = 'badge-rol guardia';
   }
+
   configurarPestanaAdmin();
   configurarBotonExportar();
   campoDni.focus();
@@ -274,7 +279,8 @@ function mostrarApp() {
 function configurarBotonExportar() {
   const btn = document.getElementById('btn-exportar-csv');
   if (!btn) return;
-  btn.style.display = (SESION && SESION.rol === 'admin') ? 'inline-block' : 'none';
+  const esAdminOMaster = SESION && (SESION.rol === 'admin' || SESION.rol === 'master');
+  btn.style.display = esAdminOMaster ? 'inline-block' : 'none';
 }
 
 // ============================================================
@@ -727,7 +733,7 @@ async function sincronizarPendientes() {
 
     // Refrescar la vista activa si corresponde
     if (document.getElementById('vista-historial').classList.contains('activa')) {
-      if (SESION.rol === 'admin') await cargarHistorialAdmin();
+      if (SESION.rol === 'admin' || SESION.rol === 'master') await cargarHistorialAdmin();
       else await cargarHistorialGuardia();
     }
     if (document.getElementById('vista-pendientes').classList.contains('activa')) {
@@ -827,8 +833,10 @@ async function prepararHistorial() {
   const selectGuardia = document.getElementById('filtro-guardia');
   const labelGuardia = document.querySelector('label[for="filtro-guardia"]');
 
-  if (SESION && SESION.rol === 'admin') {
-    // ADMIN: ve todos los filtros
+  const esAdminOMaster = SESION && (SESION.rol === 'admin' || SESION.rol === 'master');
+
+  if (esAdminOMaster) {
+    // ADMIN + MASTER: ven todo
     filtros.style.display = 'flex';
     if (selectGuardia) selectGuardia.style.display = '';
     if (labelGuardia) labelGuardia.style.display = '';
@@ -853,7 +861,7 @@ async function prepararHistorial() {
     }
     await cargarHistorialAdmin();
   } else {
-    // GUARDIA: ve los filtros de fecha pero NO el selector de guardia
+    // GUARDIA: ve solo lo suyo, con filtros de fecha
     filtros.style.display = 'flex';
     if (selectGuardia) selectGuardia.style.display = 'none';
     if (labelGuardia) labelGuardia.style.display = 'none';
@@ -1062,7 +1070,6 @@ function crearTarjetaRegistro(r) {
     ? '<span class="etiqueta-sincronizado">Sincronizado</span>'
     : '<span class="etiqueta-pendiente">Pendiente</span>';
 
-  // Info del retiro (si la visita ya salió)
   let bloqueRetiro = '';
   if (r.estado_visita === 'retirado' && r.fecha_hora_retiro) {
     const fechaRetiro = formatearFecha(r.fecha_hora_retiro);
@@ -1071,7 +1078,17 @@ function crearTarjetaRegistro(r) {
     bloqueRetiro = `<br><span class="info-dentro">⏳ Aún dentro del predio</span>`;
   }
 
-  t.innerHTML = `<div class="linea1"><span>${r.apellido}, ${r.nombre}</span>${et}</div><div class="linea2">DNI ${r.dni} · ${r.motivo} · Ingresó: ${fechaIngreso}<br>Visita: ${r.visitado} · Empresa: ${r.empresa} · Operador: ${r.operador}<br><strong>Guardia ingreso: ${r.guardia}</strong>${bloqueRetiro}</div>`;
+  const esMaster = SESION && SESION.rol === 'master';
+  const botonEliminar = esMaster
+    ? `<div class="acciones-tarjeta-historial"><button class="btn-eliminar-visita" data-id="${r.id_registro}">🗑️ Eliminar</button></div>`
+    : '';
+
+  t.innerHTML = `<div class="linea1"><span>${r.apellido}, ${r.nombre}</span>${et}</div><div class="linea2">DNI ${r.dni} · ${r.motivo} · Ingresó: ${fechaIngreso}<br>Visita: ${r.visitado} · Empresa: ${r.empresa} · Operador: ${r.operador}<br><strong>Guardia ingreso: ${r.guardia}</strong>${bloqueRetiro}</div>${botonEliminar}`;
+
+  const btnEliminar = t.querySelector('.btn-eliminar-visita');
+  if (btnEliminar) {
+    btnEliminar.addEventListener('click', () => abrirModalEliminarVisita(r));
+  }
   return t;
 }
 
@@ -1079,7 +1096,7 @@ function crearTarjetaRegistro(r) {
 const btnCargarMas = document.getElementById('btn-cargar-mas');
 if (btnCargarMas) {
   btnCargarMas.addEventListener('click', async () => {
-    if (SESION && SESION.rol === 'admin') {
+    if (SESION && SESION.rol === 'admin' || SESION.rol === 'master') {
       await cargarHistorialAdmin(offsetActual, true);
     } else {
       await cargarHistorialGuardia(offsetActual, true);
@@ -1092,14 +1109,14 @@ document.getElementById('btn-actualizar-historial').addEventListener('click', as
   const t = b.textContent;
   b.textContent = 'Actualizando...';
   b.disabled = true;
-  if (SESION && SESION.rol === 'admin') await cargarHistorialAdmin();
+  if (SESION && SESION.rol === 'admin' || SESION.rol === 'master') await cargarHistorialAdmin();
   else await cargarHistorialGuardia();
   b.textContent = t;
   b.disabled = false;
 });
 
 document.getElementById('btn-aplicar-filtros').addEventListener('click', () => {
-  if (SESION && SESION.rol === 'admin') cargarHistorialAdmin(0, false);
+  if (SESION && SESION.rol === 'admin' || SESION.rol === 'master') cargarHistorialAdmin(0, false);
   else cargarHistorialGuardia(0, false);
 });
 
@@ -1107,7 +1124,7 @@ document.getElementById('btn-limpiar-filtros').addEventListener('click', () => {
   if (fpDesde) fpDesde.clear();
   if (fpHasta) fpHasta.clear();
   document.getElementById('filtro-guardia').value = '';
-  if (SESION && SESION.rol === 'admin') cargarHistorialAdmin(0, false);
+  if (SESION && SESION.rol === 'admin' || SESION.rol === 'master') cargarHistorialAdmin(0, false);
   else cargarHistorialGuardia(0, false);
 });
 
@@ -1124,12 +1141,12 @@ document.getElementById('btn-exportar-csv').addEventListener('click', async () =
       // Pedir TODOS los registros del filtro (sin paginar)
       const body = {
         token: CONFIG.TOKEN,
-        accion: SESION.rol === 'admin' ? 'obtenerRegistros' : 'obtenerRegistrosGuardia',
+        accion: (SESION.rol === 'admin' || SESION.rol === 'master') ? 'obtenerRegistros' : 'obtenerRegistrosGuardia',
         token_sesion: SESION.token_sesion,
         offset: 0,
         limite: 100000 // límite altísimo para traer todos
       };
-      if (SESION.rol === 'admin') {
+      if (SESION.rol === 'admin' || SESION.rol === 'master') {
         body.filtro_guardia = document.getElementById('filtro-guardia').value;
       }
       body.fecha_desde = document.getElementById('filtro-fecha-desde').value;
@@ -1246,7 +1263,8 @@ window.addEventListener('load', async () => {
 // ============================================================
 function configurarPestanaAdmin() {
   const p = document.getElementById('pestana-admin');
-  if (SESION && SESION.rol === 'admin') p.style.display = 'inline-block';
+  const esAdminOMaster = SESION && (SESION.rol === 'admin' || SESION.rol === 'master');
+  if (esAdminOMaster) p.style.display = 'inline-block';
   else p.style.display = 'none';
   configurarBotonExportar();
 }
@@ -1295,15 +1313,26 @@ async function cargarUsuariosAdmin() {
       return;
     }
     d.usuarios.forEach((u) => {
-      const t = document.createElement('div');
-      t.className = 'tarjeta-admin ' + (u.estado !== 'activo' ? 'inactivo' : '');
-      const er = u.rol === 'admin' ? '<span class="etiqueta-admin">Admin</span>' : '<span class="etiqueta-guardia">Guardia</span>';
-      const ee = u.estado !== 'activo' ? '<span class="etiqueta-inactivo">Inactivo</span>' : '';
-      const propio = SESION && SESION.usuario === u.usuario;
-      const altaFormateada = formatearFechaAlta(u.fecha_alta);
-      t.innerHTML = `<div class="linea1"><span>${u.usuario}</span><div class="acciones-tarjeta">${er} ${ee}<button class="btn-editar-tarjeta" data-usuario="${u.usuario}" ${propio ? 'disabled' : ''}>Editar</button></div></div><div class="linea2">Guardia: ${u.id_guardia || '-'}${altaFormateada ? ' · Alta: ' + altaFormateada : ''}</div>`;
-      lista.appendChild(t);
-    });
+  const t = document.createElement('div');
+  t.className = 'tarjeta-admin ' + (u.estado !== 'activo' ? 'inactivo' : '');
+  let er;
+  if (u.rol === 'master') er = '<span class="etiqueta-master">Master</span>';
+  else if (u.rol === 'admin') er = '<span class="etiqueta-admin">Admin</span>';
+  else er = '<span class="etiqueta-guardia">Guardia</span>';
+  const ee = u.estado !== 'activo' ? '<span class="etiqueta-inactivo">Inactivo</span>' : '';
+  const propio = SESION && SESION.usuario === u.usuario;
+  const soyMaster = SESION && SESION.rol === 'master';
+  const objetivoEsMaster = u.rol === 'master';
+  // Si el objetivo es master y yo no soy master → bloquear
+  const bloquear = (objetivoEsMaster && !soyMaster);
+  const altaFormateada = formatearFechaAlta(u.fecha_alta);
+  const botonGestionar = (propio || bloquear) ? '' : `<button class="btn-gestionar-tarjeta" data-usuario="${u.usuario}" title="Renombrar">⚙️</button>`;
+  const botonEditar = (propio || bloquear)
+    ? `<button class="btn-editar-tarjeta" disabled>Editar</button>`
+    : `<button class="btn-editar-tarjeta" data-usuario="${u.usuario}">Editar</button>`;
+  t.innerHTML = `<div class="linea1"><span>${u.usuario}</span><div class="acciones-tarjeta">${er} ${ee}${botonEditar}${botonGestionar}</div></div><div class="linea2">Guardia: ${u.id_guardia || '-'}${altaFormateada ? ' · Alta: ' + altaFormateada : ''}</div>`;
+  lista.appendChild(t);
+});
     lista.querySelectorAll('.btn-editar-tarjeta').forEach((b) => b.addEventListener('click', () => {
       const u = d.usuarios.find((x) => x.usuario === b.dataset.usuario);
       if (u) abrirModalEditarUsuario(u);
@@ -1314,6 +1343,9 @@ async function cargarUsuariosAdmin() {
   } finally {
     ocultarSpinner();
   }
+  lista.querySelectorAll('.btn-gestionar-tarjeta').forEach((b) => b.addEventListener('click', () => {
+  abrirModalGestionarUsuario(b.dataset.usuario);
+}));
 }
 
 // ============================================================
@@ -1931,61 +1963,16 @@ async function cargarPendientes() {
   if (!navigator.onLine) {
     try {
       const locales = await obtenerPendientesLocales();
-      pendientesVisibles = locales;
-      if (locales.length === 0) {
+      const filtrados = (SESION && (SESION.rol === 'admin' || SESION.rol === 'master'))
+        ? locales
+        : locales.filter((r) => r.guardia === SESION.guardia);
+      pendientesVisibles = filtrados;
+      if (filtrados.length === 0) {
         vacio.textContent = 'No hay visitas pendientes (sin conexión).';
         vacio.style.display = 'block';
         return;
       }
-      locales.forEach((r) => lista.appendChild(crearTarjetaPendiente(r)));
-      async function forzarRetiro(registro) {
-  if (!SESION || SESION.rol !== 'admin') {
-    alert('Solo administradores pueden forzar retiros');
-    return;
-  }
-  const confirmar = confirm(
-    `¿Forzar retiro de ${registro.apellido}, ${registro.nombre}?\n\n` +
-    `DNI ${registro.dni} · ${registro.motivo}\n\n` +
-    `Esto cierra la visita inmediatamente, sin pedir operador.\n` +
-    `Queda registrado como "FORZADO-ADMIN" para poder identificarlo.`
-  );
-  if (!confirmar) return;
-
-  const datosRetiro = {
-    fecha_hora_retiro: new Date().toISOString(),
-    operador_retiro: 'FORZADO-ADMIN: ' + SESION.usuario,
-    guardia_retiro: 'sistema'
-  };
-
-  // 1) Guardar local
-  try {
-    await marcarRetiroLocal(registro.id_registro, datosRetiro);
-  } catch (e) {
-    alert('Error al guardar localmente: ' + e.message);
-    return;
-  }
-
-  // 2) Intentar subir al server
-  let mensaje = '';
-  if (navigator.onLine && SESION && !SESION.offline) {
-    try {
-      await enviarRetiroAlServidor({
-        id_registro: registro.id_registro,
-        ...datosRetiro
-      });
-      await marcarRetiroSincronizado(registro.id_registro);
-      mensaje = 'Retiro forzado y sincronizado';
-    } catch (e) {
-      mensaje = 'Retiro forzado guardado localmente (se sincronizará)';
-    }
-  } else {
-    mensaje = 'Retiro forzado guardado localmente (sin conexión)';
-  }
-
-  mostrarMensaje(mensaje, 'ok');
-  await cargarPendientes();
-  await actualizarBadgePendientes();
-}
+      filtrados.forEach((r) => lista.appendChild(crearTarjetaPendiente(r)));
     } catch (e) {
       vacio.textContent = 'Error al leer locales';
       vacio.style.display = 'block';
@@ -2021,37 +2008,6 @@ async function cargarPendientes() {
   } finally {
     ocultarSpinner();
   }
-}
-
-function crearTarjetaPendiente(r) {
-  const t = document.createElement('div');
-  t.className = 'tarjeta-registro pendiente-dentro';
-  const fecha = formatearFecha(r.fecha_hora);
-  const esAdmin = SESION && SESION.rol === 'admin';
-  const botonForzar = esAdmin
-    ? `<button class="btn-forzar-retiro" data-id="${r.id_registro}" title="Cerrar visita sin confirmación (solo admin)">⚡ Forzar retiro</button>`
-    : '';
-  t.innerHTML = `
-    <div class="linea1">
-      <span>${r.apellido}, ${r.nombre}</span>
-      <span class="etiqueta-dentro">DENTRO</span>
-    </div>
-    <div class="linea2">
-      DNI ${r.dni} · ${r.motivo} · Ingresó: ${fecha}<br>
-      Visita: ${r.visitado} · Empresa: ${r.empresa}<br>
-      <strong>Guardia ingreso: ${r.guardia}</strong>
-    </div>
-    <div class="acciones-tarjeta-pendiente">
-      ${botonForzar}
-      <button class="btn-principal-chico btn-marcar-retiro" data-id="${r.id_registro}">Marcar retiro</button>
-    </div>
-  `;
-  t.querySelector('.btn-marcar-retiro').addEventListener('click', () => abrirModalRetiro(r));
-  const btnForzar = t.querySelector('.btn-forzar-retiro');
-  if (btnForzar) {
-    btnForzar.addEventListener('click', () => forzarRetiro(r));
-  }
-  return t;
 }
 
 function abrirModalRetiro(registro) {
@@ -2282,6 +2238,182 @@ document.getElementById('btn-exportar-pdf').addEventListener('click', async () =
     alert('Error al generar el PDF: ' + e.message);
   }
 });
+// ============================================================
+// GESTIONAR USUARIO (renombrar)
+// ============================================================
+let usuarioAGestionar = null;
+
+function abrirModalGestionarUsuario(usuario) {
+  if (!SESION || (SESION.rol !== 'admin' && SESION.rol !== 'master')) {
+    alert('Solo administradores pueden gestionar usuarios');
+    return;
+  }
+  if (usuario === SESION.usuario) {
+    alert('No podés gestionar tu propio usuario');
+    return;
+  }
+  usuarioAGestionar = usuario;
+  document.getElementById('gestionar-usuario-actual').value = usuario;
+  document.getElementById('gestionar-usuario-nuevo').value = '';
+  document.getElementById('gestionar-usuario-mensaje').textContent = '';
+  abrirModal('modal-gestionar-usuario');
+}
+
+document.getElementById('btn-cambiar-nombre-usuario').addEventListener('click', async () => {
+  if (!usuarioAGestionar) return;
+  const nuevo = document.getElementById('gestionar-usuario-nuevo').value.trim();
+  const msg = document.getElementById('gestionar-usuario-mensaje');
+  if (!nuevo) {
+    msg.textContent = 'Escribí el nuevo nombre';
+    msg.className = 'mensaje error';
+    return;
+  }
+  if (nuevo === usuarioAGestionar) {
+    msg.textContent = 'El nombre nuevo es igual al actual';
+    msg.className = 'mensaje error';
+    return;
+  }
+  if (!navigator.onLine) {
+    msg.textContent = 'Necesitás conexión';
+    msg.className = 'mensaje error';
+    return;
+  }
+  msg.textContent = 'Renombrando...';
+  msg.className = 'mensaje';
+  try {
+    const r = await fetch(CONFIG.URL_SERVIDOR, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({
+        token: CONFIG.TOKEN,
+        accion: 'cambiarNombreUsuario',
+        token_sesion: SESION.token_sesion,
+        usuario_viejo: usuarioAGestionar,
+        usuario_nuevo: nuevo
+      })
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      msg.textContent = d.error || 'Error';
+      msg.className = 'mensaje error';
+      return;
+    }
+    msg.textContent = 'Renombrado a "' + nuevo + '"';
+    msg.className = 'mensaje ok';
+    setTimeout(() => {
+      cerrarModal('modal-gestionar-usuario');
+      usuarioAGestionar = null;
+      cargarUsuariosAdmin();
+      sincronizarUsuarios();
+    }, 1200);
+  } catch (e) {
+    msg.textContent = 'Error de conexión';
+    msg.className = 'mensaje error';
+  }
+});
+
+// ============================================================
+// ELIMINAR VISITA (solo master)
+// ============================================================
+let visitaAEliminar = null;
+
+function abrirModalEliminarVisita(r) {
+  if (!SESION || SESION.rol !== 'master') {
+    alert('Solo el usuario master puede eliminar visitas');
+    return;
+  }
+  visitaAEliminar = r;
+  const fecha = formatearFecha(r.fecha_hora);
+  document.getElementById('eliminar-visita-info').innerHTML = `
+    <p><strong>${r.apellido}, ${r.nombre}</strong></p>
+    <p>DNI ${r.dni} · ${r.motivo}</p>
+    <p>Ingresó: ${fecha} · Guardia: ${r.guardia}</p>
+  `;
+  document.getElementById('eliminar-visita-mensaje').textContent = '';
+  abrirModal('modal-eliminar-visita');
+}
+
+document.getElementById('btn-confirmar-eliminar-visita').addEventListener('click', async () => {
+  if (!visitaAEliminar || !SESION || SESION.rol !== 'master') return;
+  const msg = document.getElementById('eliminar-visita-mensaje');
+  if (!navigator.onLine) {
+    msg.textContent = 'Necesitás conexión para eliminar';
+    msg.className = 'mensaje error';
+    return;
+  }
+  msg.textContent = 'Eliminando...';
+  msg.className = 'mensaje';
+  const idAEliminar = visitaAEliminar.id_registro;
+  try {
+    const r = await fetch(CONFIG.URL_SERVIDOR, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({
+        token: CONFIG.TOKEN,
+        accion: 'eliminarVisita',
+        token_sesion: SESION.token_sesion,
+        id_registro: idAEliminar
+      })
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      msg.textContent = d.error || 'Error';
+      msg.className = 'mensaje error';
+      return;
+    }
+    msg.textContent = 'Eliminada';
+    msg.className = 'mensaje ok';
+
+    // Borrar también de IndexedDB local
+    try {
+      const db = await abrirDB();
+      const tx = db.transaction(ALMACEN_REGISTROS, 'readwrite');
+      tx.objectStore(ALMACEN_REGISTROS).delete(idAEliminar);
+    } catch (e) {}
+
+    setTimeout(async () => {
+      cerrarModal('modal-eliminar-visita');
+      visitaAEliminar = null;
+      if (SESION.rol === 'master' || SESION.rol === 'admin') await cargarHistorialAdmin(0, false);
+      else await cargarHistorialGuardia(0, false);
+    }, 800);
+  } catch (e) {
+    msg.textContent = 'Error de conexión';
+    msg.className = 'mensaje error';
+  }
+});
+
+function crearTarjetaPendiente(r) {
+  const t = document.createElement('div');
+  t.className = 'tarjeta-registro pendiente-dentro';
+  const fecha = formatearFecha(r.fecha_hora);
+  const esAdmin = SESION && (SESION.rol === 'admin' || SESION.rol === 'master');
+  const esMaster = SESION && SESION.rol === 'master';
+  const botonForzar = esAdmin
+    ? `<button class="btn-forzar-retiro" data-id="${r.id_registro}" title="Cerrar visita sin confirmación (solo admin)">⚡ Forzar retiro</button>`
+    : '';
+  t.innerHTML = `
+    <div class="linea1">
+      <span>${r.apellido}, ${r.nombre}</span>
+      <span class="etiqueta-dentro">DENTRO</span>
+    </div>
+    <div class="linea2">
+      DNI ${r.dni} · ${r.motivo} · Ingresó: ${fecha}<br>
+      Visita: ${r.visitado} · Empresa: ${r.empresa}<br>
+      <strong>Guardia ingreso: ${r.guardia}</strong>
+    </div>
+    <div class="acciones-tarjeta-pendiente">
+      ${botonForzar}
+      <button class="btn-principal-chico btn-marcar-retiro" data-id="${r.id_registro}">Marcar retiro</button>
+    </div>
+  `;
+  t.querySelector('.btn-marcar-retiro').addEventListener('click', () => abrirModalRetiro(r));
+  const btnForzar = t.querySelector('.btn-forzar-retiro');
+  if (btnForzar) {
+    btnForzar.addEventListener('click', () => forzarRetiro(r));
+  }
+  return t;
+}
 
 // SERVICE WORKER
 // ============================================================
@@ -2292,7 +2424,7 @@ if ('serviceWorker' in navigator) {
 // FORZAR RETIRO (solo admin)
 // ============================================================
 async function forzarRetiro(registro) {
-  if (!SESION || SESION.rol !== 'admin') {
+  if (!SESION || (SESION.rol !== 'admin' && SESION.rol !== 'master')) {
     alert('Solo administradores pueden forzar retiros');
     return;
   }
