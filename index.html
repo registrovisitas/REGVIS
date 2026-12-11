@@ -229,7 +229,11 @@
   <input type="password" id="usuario-password" minlength="6">
   <button type="button" id="btn-ojo-usuario-password" class="btn-ojo" title="Mostrar/ocultar contraseña">👁️</button>
 </div>
-        <div class="campo"><label for="usuario-rol">Rol *</label><select id="usuario-rol" required><option value="guardia">Guardia</option><option value="admin">Administrador</option></select></div>
+        <div class="campo"><label for="usuario-rol">Rol *</label><select id="usuario-rol" required>
+  <option value="guardia">Guardia</option>
+  <option value="admin">Administrador</option>
+  <option value="master">Master (superadmin)</option>
+</select></div>
         <div class="campo"><label for="usuario-guardia">Guardia *</label><select id="usuario-guardia" required><option value="">Cargando...</option></select></div>
         <div class="campo" id="campo-estado-usuario" style="display:none;"><label for="usuario-estado">Estado *</label><select id="usuario-estado"><option value="activo">Activo</option><option value="inactivo">Inactivo</option></select></div>
         <p id="modal-usuario-mensaje" class="mensaje"></p>
@@ -321,6 +325,42 @@
           <button type="button" id="btn-volver-carga" class="btn-secundario">Volver</button>
           <button type="button" id="btn-registrar-todos" class="btn-principal">Registrar todos</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+    <!-- ===== MODAL: GESTIONAR USUARIO (renombrar) ===== -->
+  <div id="modal-gestionar-usuario" class="modal-fondo" style="display:none;">
+    <div class="modal-caja">
+      <h2>Gestionar usuario</h2>
+      <div class="campo">
+        <label>Usuario actual</label>
+        <input type="text" id="gestionar-usuario-actual" readonly class="solo-lectura">
+      </div>
+      <hr style="margin: 16px 0; border: none; border-top: 1px solid #DDE3E6;">
+      <h3 style="font-size: 1rem; margin-bottom: 8px;">Cambiar nombre de usuario</h3>
+      <div class="campo">
+        <label for="gestionar-usuario-nuevo">Nuevo nombre *</label>
+        <input type="text" id="gestionar-usuario-nuevo" minlength="3" placeholder="Mín. 3 caracteres">
+      </div>
+      <p id="gestionar-usuario-mensaje" class="mensaje"></p>
+      <div class="modal-acciones">
+        <button type="button" class="btn-secundario" data-cerrar-modal="modal-gestionar-usuario">Cancelar</button>
+        <button type="button" id="btn-cambiar-nombre-usuario" class="btn-principal">Renombrar</button>
+      </div>
+    </div>
+  </div>
+
+    <!-- ===== MODAL: CONFIRMAR ELIMINAR VISITA ===== -->
+  <div id="modal-eliminar-visita" class="modal-fondo" style="display:none;">
+    <div class="modal-caja">
+      <h2>Eliminar visita</h2>
+      <p>¿Estás seguro de que querés eliminar esta visita? <strong>No se puede deshacer.</strong></p>
+      <div id="eliminar-visita-info" class="retiro-info"></div>
+      <p id="eliminar-visita-mensaje" class="mensaje"></p>
+      <div class="modal-acciones">
+        <button type="button" class="btn-secundario" data-cerrar-modal="modal-eliminar-visita">Cancelar</button>
+        <button type="button" id="btn-confirmar-eliminar-visita" class="btn-peligro">🗑️ Eliminar</button>
       </div>
     </div>
   </div>
