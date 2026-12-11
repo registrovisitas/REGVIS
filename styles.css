@@ -1461,3 +1461,86 @@ body.dark-mode .info-retiro {
 body.dark-mode .info-dentro {
   color: #fbbf24;
 }
+/* Badge master */
+.etiqueta-master {
+  display: inline-block;
+  background: #7C5CBF;
+  color: #fff;
+  font-size: 0.72em;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
+}
+
+.badge-rol.master {
+  background: #7C5CBF;
+  color: #fff;
+}
+
+/* Botón eliminar visita */
+.btn-eliminar-visita {
+  background: #C0392B;
+  color: #fff;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.85em;
+  transition: background 0.2s;
+}
+
+.btn-eliminar-visita:hover {
+  background: #a03225;
+}
+
+.acciones-tarjeta-historial {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+/* Botón gestionar usuario (⚙️) */
+.btn-gestionar-tarjeta {
+  background: #5E6E76;
+  color: #fff;
+  border: none;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.85em;
+  transition: background 0.2s;
+  margin-left: 4px;
+}
+
+.btn-gestionar-tarjeta:hover {
+  background: #4a5860;
+}
+
+/* Botón peligro */
+.btn-peligro {
+  background: #C0392B;
+  color: #fff;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.95em;
+  transition: background 0.2s;
+}
+
+.btn-peligro:hover {
+  background: #a03225;
+}
+
+.btn-peligro:active {
+  transform: scale(0.98);
+}
