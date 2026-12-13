@@ -274,6 +274,9 @@ function mostrarApp() {
   configurarPestanaAdmin();
   configurarBotonExportar();
   campoDni.focus();
+
+  // Iniciar actualización automática de pendientes
+  iniciarAutoActualizacion();
 }
 
 function configurarBotonExportar() {
@@ -425,6 +428,7 @@ btnCerrarSesion.addEventListener('click', async () => {
       });
     } catch (e) {}
   }
+  detenerAutoActualizacion();  // ← AGREGAR ESTA LÍNEA
   borrarSesion();
   mostrarLogin();
 });
@@ -1485,6 +1489,11 @@ document.getElementById('btn-nuevo-usuario').addEventListener('click', async () 
   document.getElementById('usuario-rol').value = 'guardia';
   document.getElementById('campo-estado-usuario').style.display = 'none';
   document.getElementById('modal-usuario-mensaje').textContent = '';
+    // Ocultar la opción "Master" si no soy master
+  const opcionMaster = document.getElementById('opcion-rol-master');
+  if (opcionMaster) {
+    opcionMaster.style.display = (SESION && SESION.rol === 'master') ? '' : 'none';
+  }
   const sel = document.getElementById('usuario-guardia');
   sel.innerHTML = '<option value="">Cargando...</option>';
   abrirModal('modal-usuario');
@@ -2413,6 +2422,76 @@ function crearTarjetaPendiente(r) {
     btnForzar.addEventListener('click', () => forzarRetiro(r));
   }
   return t;
+}
+
+// ============================================================
+// ACTUALIZACIÓN AUTOMÁTICA DE PENDIENTES
+// ============================================================
+let ultimoConteoPendientes = 0;
+let autoActualizacionActiva = false;
+let intervalAutoActualizacion = null;
+
+async function verificarNovedadesPendientes() {
+  if (autoActualizacionActiva) return;
+  if (!navigator.onLine || !SESION) return;
+
+  autoActualizacionActiva = true;
+  try {
+    const r = await fetch(CONFIG.URL_SERVIDOR, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({
+        token: CONFIG.TOKEN,
+        accion: 'obtenerPendientes',
+        token_sesion: SESION.token_sesion
+      })
+    });
+    const d = await r.json();
+    if (d.ok && d.pendientes) {
+      const conteo = d.pendientes.length;
+
+      // Si cambió el conteo y no es la primera vez
+      if (ultimoConteoPendientes !== 0 && conteo !== ultimoConteoPendientes) {
+        await actualizarBadgePendientes();
+
+        // Si está en la pestaña Pendientes, recargar la lista
+        if (document.getElementById('vista-pendientes').classList.contains('activa')) {
+          await cargarPendientes();
+        }
+
+        // Avisar al usuario
+        const diferencia = conteo - ultimoConteoPendientes;
+        if (diferencia > 0) {
+          mostrarMensaje('🔔 ' + diferencia + ' nueva(s) visita(s) pendiente(s)', 'ok');
+        }
+      }
+
+      ultimoConteoPendientes = conteo;
+    }
+  } catch (e) {
+    console.warn('Error en auto-actualización:', e);
+  } finally {
+    autoActualizacionActiva = false;
+  }
+}
+
+function iniciarAutoActualizacion() {
+  // Limpiar intervalo anterior si existe
+  if (intervalAutoActualizacion) {
+    clearInterval(intervalAutoActualizacion);
+  }
+  // Verificar cada 3 minutos
+  intervalAutoActualizacion = setInterval(verificarNovedadesPendientes, 3 * 60 * 1000);
+  // Primera verificación después de 30 segundos
+  setTimeout(verificarNovedadesPendientes, 30 * 1000);
+}
+
+function detenerAutoActualizacion() {
+  if (intervalAutoActualizacion) {
+    clearInterval(intervalAutoActualizacion);
+    intervalAutoActualizacion = null;
+  }
+  ultimoConteoPendientes = 0;
 }
 
 // SERVICE WORKER
