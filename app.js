@@ -273,6 +273,11 @@ function mostrarApp() {
 
   configurarPestanaAdmin();
   configurarBotonExportar();
+    // Mostrar botón "Cerrar sesiones" solo para master
+  const btnCerrarSesiones = document.getElementById('btn-cerrar-sesiones');
+  if (btnCerrarSesiones) {
+    btnCerrarSesiones.style.display = (SESION.rol === 'master') ? 'inline-block' : 'none';
+  }
   campoDni.focus();
 
   // Iniciar actualización automática de pendientes
@@ -768,41 +773,58 @@ btnSincronizar.addEventListener('click', async () => {
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!SESION) return;
-  const visita = {
-    id_registro: 'REG-' + Date.now() + '-' + Math.random().toString(36).substring(2, 8),
-    fecha_hora: new Date().toISOString(),
-    dni: campoDni.value.trim(),
-    apellido: campoApellido.value.trim(),
-    nombre: campoNombre.value.trim(),
-    motivo: document.getElementById('motivo').value,
-    visitado: document.getElementById('visitado').value.trim(),
-    empresa: document.getElementById('empresa').value.trim(),
-    patente: document.getElementById('patente').value.trim(),
-    operador: document.getElementById('operador').value.trim(),
-    guardia: SESION.guardia,
-    estado_sync: 'pendiente'
-  };
-  if (!visita.dni || !visita.apellido || !visita.nombre || !visita.motivo || !visita.visitado || !visita.empresa || !visita.operador) {
-    mostrarMensaje('Faltan campos', 'error');
-    return;
+
+  // Prevenir doble click: deshabilitar el botón
+  const btnSubmit = form.querySelector('button[type="submit"]');
+  if (btnSubmit && btnSubmit.disabled) return;
+  if (btnSubmit) {
+    btnSubmit.disabled = true;
+    btnSubmit.textContent = 'Registrando...';
   }
+
   try {
-    await guardarRegistro(visita);
-    if (navigator.onLine && !SESION.offline) {
-      try {
-        await enviarAlServidor(visita);
-        await marcarSincronizado(visita.id_registro);
-        mostrarMensaje('Registrada y sincronizada', 'ok');
-      } catch (e) {
-        mostrarMensaje('Guardada localmente', 'ok');
-      }
-    } else {
-      mostrarMensaje('Guardada localmente (sin conexión)', 'ok');
+    const visita = {
+      id_registro: 'REG-' + Date.now() + '-' + Math.random().toString(36).substring(2, 8),
+      fecha_hora: new Date().toISOString(),
+      dni: campoDni.value.trim(),
+      apellido: campoApellido.value.trim(),
+      nombre: campoNombre.value.trim(),
+      motivo: document.getElementById('motivo').value,
+      visitado: document.getElementById('visitado').value.trim(),
+      empresa: document.getElementById('empresa').value.trim(),
+      patente: document.getElementById('patente').value.trim(),
+      operador: document.getElementById('operador').value.trim(),
+      guardia: SESION.guardia,
+      estado_sync: 'pendiente'
+    };
+    if (!visita.dni || !visita.apellido || !visita.nombre || !visita.motivo || !visita.visitado || !visita.empresa || !visita.operador) {
+      mostrarMensaje('Faltan campos', 'error');
+      return;
     }
-    limpiarFormulario();
-    await actualizarContador();
-  } catch (e) {
-    mostrarMensaje('Error al guardar', 'error');
+    try {
+      await guardarRegistro(visita);
+      if (navigator.onLine && !SESION.offline) {
+        try {
+          await enviarAlServidor(visita);
+          await marcarSincronizado(visita.id_registro);
+          mostrarMensaje('Registrada y sincronizada', 'ok');
+        } catch (e) {
+          mostrarMensaje('Guardada localmente', 'ok');
+        }
+      } else {
+        mostrarMensaje('Guardada localmente (sin conexión)', 'ok');
+      }
+      limpiarFormulario();
+      await actualizarContador();
+    } catch (e) {
+      mostrarMensaje('Error al guardar', 'error');
+    }
+  } finally {
+    // Restaurar el botón siempre (aunque haya error)
+    if (btnSubmit) {
+      btnSubmit.disabled = false;
+      btnSubmit.textContent = 'Registrar visita';
+    }
   }
 });
 
@@ -2551,3 +2573,28 @@ async function forzarRetiro(registro) {
   await cargarPendientes();
   await actualizarBadgePendientes();
 }
+// ============================================================
+// CERRAR TODAS LAS SESIONES (solo master)
+// ============================================================
+document.getElementById('btn-cerrar-sesiones').addEventListener('click', async () => {
+  if (!SESION || SESION.rol !== 'master') {
+    alert('Solo un master puede cerrar todas las sesiones');
+    return;
+  }
+  if (!confirm('¿Cerrar TODAS las sesiones activas?\n\nTodos los usuarios (excepto vos) van a tener que loguearse de nuevo.')) return;
+  try {
+    const r = await fetch(CONFIG.URL_SERVIDOR, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ token: CONFIG.TOKEN, accion: 'cerrarTodasLasSesiones', token_sesion: SESION.token_sesion })
+    });
+    const d = await r.json();
+    if (d.ok) {
+      alert('✅ Se cerraron ' + d.cerradas + ' sesiones activas');
+    } else {
+      alert('Error: ' + d.error);
+    }
+  } catch (e) {
+    alert('Error de conexión');
+  }
+});
