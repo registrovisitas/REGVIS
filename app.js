@@ -2668,3 +2668,51 @@ async function mostrarPendientesDeSync() {
 // BOTÓN "PENDIENTES DE SYNC"
 // ============================================================
 document.getElementById('btn-pendientes-sync').addEventListener('click', mostrarPendientesDeSync);
+
+// ============================================================
+// MANEJO GLOBAL DE SESIÓN EXPIRADA
+// ============================================================
+let _sesionExpiradaMostrada = false;
+
+function manejarSesionExpirada() {
+  if (!SESION) return;
+  if (_sesionExpiradaMostrada) return;
+  _sesionExpiradaMostrada = true;
+
+  if (typeof detenerAutoActualizacion === 'function') {
+    detenerAutoActualizacion();
+  }
+
+  borrarSesion();
+
+  setTimeout(() => {
+    mostrarLogin();
+    if (loginMensaje) {
+      loginMensaje.textContent = 'Tu sesión expiró o fue cerrada. Volvé a iniciar sesión.';
+      loginMensaje.className = 'mensaje error';
+    }
+  }, 100);
+
+  setTimeout(() => { _sesionExpiradaMostrada = false; }, 5000);
+}
+
+const _fetchOriginal = window.fetch;
+window.fetch = async function(...args) {
+  const response = await _fetchOriginal.apply(this, args);
+  try {
+    const clone = response.clone();
+    const data = await clone.json();
+    if (data && data.ok === false) {
+      const error = (data.error || '').toLowerCase();
+      if (error.includes('sesión inválida') ||
+          error.includes('sesion invalida') ||
+          error.includes('sesión expirada') ||
+          error.includes('sesion expirada')) {
+        manejarSesionExpirada();
+      }
+    }
+  } catch (e) {
+    // No es JSON, ignorar
+  }
+  return response;
+};
