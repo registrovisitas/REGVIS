@@ -278,6 +278,11 @@ function mostrarApp() {
   if (btnCerrarSesiones) {
     btnCerrarSesiones.style.display = (SESION.rol === 'master') ? 'inline-block' : 'none';
   }
+    // Mostrar botón "Pendientes de sync" solo para master
+  const btnPendientesSync = document.getElementById('btn-pendientes-sync');
+  if (btnPendientesSync) {
+    btnPendientesSync.style.display = (SESION.rol === 'master') ? 'inline-block' : 'none';
+  }
   campoDni.focus();
 
   // Iniciar actualización automática de pendientes
@@ -2598,3 +2603,68 @@ document.getElementById('btn-cerrar-sesiones').addEventListener('click', async (
     alert('Error de conexión');
   }
 });
+// ============================================================
+// PENDIENTES DE SYNC (para ver/eliminar registros que no se sincronizaron)
+// ============================================================
+async function obtenerPendientesDeSync() {
+  try {
+    const pendientes = await obtenerPendientes();
+    return pendientes || [];
+  } catch (e) {
+    console.error('Error obteniendo pendientes de sync:', e);
+    return [];
+  }
+}
+
+async function eliminarPendienteDeSync(idRegistro) {
+  try {
+    const db = await abrirDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(ALMACEN_REGISTROS, 'readwrite');
+      const store = tx.objectStore(ALMACEN_REGISTROS);
+      const request = store.delete(idRegistro);
+      request.onsuccess = () => resolve(true);
+      request.onerror = (e) => reject(e.target.error);
+    });
+  } catch (e) {
+    console.error('Error eliminando pendiente:', e);
+    return false;
+  }
+}
+async function mostrarPendientesDeSync() {
+  if (!SESION || SESION.rol !== 'master') {
+    alert('Solo el master puede ver los pendientes de sincronización');
+    return;
+  }
+
+  mostrarSpinner('Cargando pendientes de sync...');
+  const pendientes = await obtenerPendientesDeSync();
+  ocultarSpinner();
+
+  if (pendientes.length === 0) {
+    alert('No hay registros pendientes de sincronización');
+    return;
+  }
+
+  // Crear un modal o mostrar en consola
+  // Por simplicidad, mostramos en un confirm con la lista
+  let mensaje = 'Registros pendientes de sincronización (' + pendientes.length + '):\n\n';
+  pendientes.forEach((r, i) => {
+    mensaje += (i + 1) + '. DNI: ' + r.dni + ' · ' + r.apellido + ', ' + r.nombre + '\n';
+    mensaje += '   Fecha: ' + formatearFecha(r.fecha_hora) + '\n';
+    mensaje += '   ID: ' + r.id_registro + '\n\n';
+  });
+  mensaje += '¿Querés eliminar TODOS los pendientes? (No se puede deshacer)';
+
+  if (confirm(mensaje)) {
+    for (const r of pendientes) {
+      await eliminarPendienteDeSync(r.id_registro);
+    }
+    alert('✅ Se eliminaron ' + pendientes.length + ' registros pendientes');
+    await actualizarContador();
+  }
+}
+// ============================================================
+// BOTÓN "PENDIENTES DE SYNC"
+// ============================================================
+document.getElementById('btn-pendientes-sync').addEventListener('click', mostrarPendientesDeSync);
