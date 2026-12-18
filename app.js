@@ -273,6 +273,11 @@ function mostrarApp() {
 
   configurarPestanaAdmin();
   configurarBotonExportar();
+    // Mostrar subpestaña "Sistema" solo para master
+  const subpestanaSistema = document.getElementById('subpestana-sistema');
+  if (subpestanaSistema) {
+    subpestanaSistema.style.display = (SESION.rol === 'master') ? 'inline-block' : 'none';
+  }
     // Mostrar botón "Cerrar sesiones" solo para master
   const btnCerrarSesiones = document.getElementById('btn-cerrar-sesiones');
   if (btnCerrarSesiones) {
@@ -1304,7 +1309,8 @@ const subpestanas = document.querySelectorAll('.subpestana');
 const subvistas = {
   usuarios: document.getElementById('subvista-usuarios'),
   guardias: document.getElementById('subvista-guardias'),
-  estadisticas: document.getElementById('subvista-estadisticas')
+  estadisticas: document.getElementById('subvista-estadisticas'),
+  sistema: document.getElementById('subvista-sistema')
 };
 subpestanas.forEach((sp) => {
   sp.addEventListener('click', () => {
@@ -1314,7 +1320,17 @@ subpestanas.forEach((sp) => {
     subvistas[sp.dataset.subvista].classList.add('activa');
     if (sp.dataset.subvista === 'usuarios') cargarUsuariosAdmin();
     if (sp.dataset.subvista === 'guardias') cargarGuardiasAdmin();
-    if (sp.dataset.subvista === 'estadisticas') cargarEstadisticas();
+    if (sp.dataset.subvista === 'estadisticas') {
+  // Limpiar filtros al entrar
+  if (fpStatsDesde) fpStatsDesde.clear();
+  if (fpStatsHasta) fpStatsHasta.clear();
+  const selGuardia = document.getElementById('stats-guardia');
+  const selMotivo = document.getElementById('stats-motivo');
+  if (selGuardia) selGuardia.value = '';
+  if (selMotivo) selMotivo.value = '';
+  cargarEstadisticas();
+}
+    if (sp.dataset.subvista === 'sistema') actualizarCapacidad();
   });
 });
 
@@ -1837,7 +1853,8 @@ async function actualizarEstadisticas() {
       token_sesion: SESION.token_sesion,
       filtro_guardia: document.getElementById('stats-guardia').value,
       fecha_desde: document.getElementById('stats-desde').value,
-      fecha_hasta: document.getElementById('stats-hasta').value
+      fecha_hasta: document.getElementById('stats-hasta').value,
+      limite: 100000
     };
     const r = await fetch(CONFIG.URL_SERVIDOR, {
       method: 'POST',
@@ -2716,3 +2733,42 @@ window.fetch = async function(...args) {
   }
   return response;
 };
+// ============================================================
+// CAPACIDAD DEL SERVIDOR
+// ============================================================
+async function actualizarCapacidad() {
+  const bloque = document.getElementById('bloque-capacidad');
+  if (!bloque) return;
+
+  if (!SESION || SESION.rol !== 'master') {
+    bloque.style.display = 'none';
+    return;
+  }
+  bloque.style.display = 'block';
+
+  try {
+    const r = await fetch(CONFIG.URL_SERVIDOR, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ token: CONFIG.TOKEN, accion: 'obtenerCapacidad', token_sesion: SESION.token_sesion })
+    });
+    const d = await r.json();
+    if (!d.ok) return;
+
+    const barra = document.getElementById('barra-capacidad-llena');
+    const texto = document.getElementById('capacidad-texto');
+    const detalle = document.getElementById('capacidad-detalle');
+
+    barra.style.width = d.porcentaje + '%';
+    if (d.porcentaje > 70) barra.classList.add('alerta');
+    else barra.classList.remove('alerta');
+
+    texto.textContent = d.porcentaje + '% usado · ' + d.disponible.toLocaleString() + ' celdas disponibles';
+
+    // Detalle por hoja (top 3)
+    const top = d.detalle.sort((a, b) => b.celdas - a.celdas).slice(0, 3);
+    detalle.textContent = 'Hojas más grandes: ' + top.map(h => h.nombre + ' (' + h.celdas.toLocaleString() + ')').join(' · ');
+  } catch (e) {
+    console.warn('Error cargando capacidad:', e);
+  }
+}
