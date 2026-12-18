@@ -144,6 +144,7 @@
           <button class="subpestana activa" data-subvista="usuarios">Usuarios</button>
           <button class="subpestana" data-subvista="guardias">Guardias</button>
           <button class="subpestana" data-subvista="estadisticas">Estadísticas</button>
+          <button class="subpestana" data-subvista="sistema" id="subpestana-sistema" style="display:none;">Sistema</button>
         </div>
 
         <div id="subvista-usuarios" class="subvista activa">
@@ -183,7 +184,7 @@
 <button id="btn-exportar-pdf" class="btn-secundario-chico">📄 Exportar PDF</button>
           </div>
 
-          <div class="stats-tarjetas">
+                    <div class="stats-tarjetas">
             <div class="stats-tarjeta"><div class="stats-numero" id="stats-total">0</div><div class="stats-label">Total visitas</div></div>
             <div class="stats-tarjeta"><div class="stats-numero" id="stats-unicos">0</div><div class="stats-label">Visitantes únicos</div></div>
             <div class="stats-tarjeta"><div class="stats-numero" id="stats-guardias">0</div><div class="stats-label">Guardias con actividad</div></div>
@@ -194,11 +195,26 @@
             <div class="stats-grafico"><h3>Por guardia</h3><canvas id="grafico-guardias"></canvas></div>
             <div class="stats-grafico"><h3>Por motivo</h3><canvas id="grafico-motivos"></canvas></div>
           </div>
-        </div>
-      </section>
+        </div>   <!-- ← cierre de subvista-estadisticas -->
 
-    </main>
-  </div>
+        <!-- ===== SUBVISTA: SISTEMA (solo master) ===== -->
+        <div id="subvista-sistema" class="subvista">
+          <div class="admin-encabezado">
+            <h2>Sistema</h2>
+          </div>
+
+          <!-- Barra de capacidad del servidor -->
+          <div id="bloque-capacidad" class="bloque-capacidad" style="display:none;">
+            <h3>📊 Capacidad del servidor</h3>
+            <div class="barra-capacidad">
+              <div id="barra-capacidad-llena" class="barra-capacidad-llena" style="width: 0%;"></div>
+            </div>
+            <p id="capacidad-texto" class="capacidad-texto"></p>
+            <p id="capacidad-detalle" class="capacidad-detalle"></p>
+          </div>
+        </div>   <!-- ← cierre de subvista-sistema -->
+
+      </section>
 
   <!-- ===== MODAL: GUARDIA ===== -->
   <div id="modal-guardia" class="modal-fondo" style="display:none;">
