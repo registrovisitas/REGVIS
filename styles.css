@@ -1544,3 +1544,54 @@ body.dark-mode .info-dentro {
 .btn-peligro:active {
   transform: scale(0.98);
 }
+.bloque-capacidad {
+  background: #f4f6f7;
+  border-radius: 8px;
+  padding: 16px;
+  margin: 16px 0;
+  border-left: 4px solid #3CB9BF;
+}
+
+body.dark-mode .bloque-capacidad {
+  background: #1e2d33;
+}
+
+.barra-capacidad {
+  width: 100%;
+  height: 24px;
+  background: #DDE3E6;
+  border-radius: 12px;
+  overflow: hidden;
+  margin: 10px 0;
+}
+
+body.dark-mode .barra-capacidad {
+  background: #2a353a;
+}
+
+.barra-capacidad-llena {
+  height: 100%;
+  background: linear-gradient(90deg, #3CB9BF, #2E7D5E);
+  border-radius: 12px;
+  transition: width 0.5s ease;
+}
+
+.barra-capacidad-llena.alerta {
+  background: linear-gradient(90deg, #D68910, #C0392B);
+}
+
+.capacidad-texto {
+  font-weight: 600;
+  font-size: 0.95em;
+  margin: 4px 0;
+}
+
+.capacidad-detalle {
+  font-size: 0.82em;
+  color: #5E6E76;
+  margin: 4px 0 0;
+}
+
+body.dark-mode .capacidad-detalle {
+  color: #8a9aa2;
+}
